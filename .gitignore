@@ -1,0 +1,33 @@
+.DS_Store
+
+# Local planning and documentation drafts.
+/tmp/
+docs-tmp/
+
+# Python caches and local agent scratch files.
+__pycache__/
+/.scratchpad/
+/.scratch/
+
+# Binaries produced by go build from the module or command directory.
+/ordos-board
+/cmd/ordos-board/ordos-board
+/coverage.out
+
+# Build output and packages.
+/build/
+
+# A board's working directory: configuration, secrets and its database.
+/data/
+*.secret.yaml
+.encryption-key
+.encryption-key-*
+
+# Interface dependencies and build output.
+node_modules/
+/ui/dist/
+/internal/pages/dist/
+
+# Default local server configuration and state.
+/config.yaml
+/secrets.yaml

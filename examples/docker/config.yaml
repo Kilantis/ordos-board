@@ -1,0 +1,32 @@
+listen: 0.0.0.0:8443  # Listen address; serves HTTPS unless https is disabled
+# Or listen on several interfaces:
+# listen:
+#   - 127.0.0.1:8443
+#   - 192.0.2.10:8443
+api-url: https://localhost:8443  # Public browser origin and JWT audience
+# https:
+#   additional-hosts: [ordos-board, localhost, 127.0.0.1]  # Extra names/IPs for the generated certificate
+# https: false                         # Disable native TLS; use behind a proxy that terminates it
+# https:                               # Or supply your own certificate instead of the generated one:
+#   certificate-file: /etc/ordos-board/tls/fullchain.pem
+#   key-file: /etc/ordos-board/tls/privkey.pem
+secrets-file: /run/secrets/ordos-board.yaml  # Credentials file; a relative path uses the working directory
+# data-directory: data                # Default parent for generated data and encryption key
+# initial-admin: admin               # First administrator's account ID
+# interface: ../build/ordos-board/dist       # Override the embedded UI with files from this directory
+
+# database:                           # Default: SQLite at data/ordos-board.db
+#   sqlite:
+#     path: data/ordos-board.db              # Database file
+#     readers: 8                      # Concurrent read connections
+#     wait: 5s                        # SQLite busy timeout
+
+# store:                              # Default: disk at data/store, created at startup
+#   disk:
+#     path: data/store                # Object storage and its index
+#     wait: 5s                        # Storage lock timeout
+# Use s3 instead of disk for an existing bucket:
+#   s3:
+#     endpoint: https://s3.example.net # S3 API origin
+#     bucket: ordos-board                    # Existing bucket
+#     region: eu-west-3                # Optional signing region

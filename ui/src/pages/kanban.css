@@ -1,0 +1,145 @@
+.kanban-page {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.kanban-tools {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.kanban-tools label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--tx-3);
+}
+.kanban-tools select,
+.kanban-card select {
+  border: 1px solid var(--line-2);
+  color: var(--tx);
+  background: var(--surface);
+  border-radius: 5px;
+  padding: 6px;
+  font: inherit;
+  max-width: 160px;
+}
+.kanban-columns {
+  display: flex;
+  overflow: auto;
+  gap: 14px;
+  flex: 1;
+  min-height: 0;
+  align-items: flex-start;
+  padding-bottom: 12px;
+}
+.kanban-column {
+  flex: 0 0 280px;
+  min-width: 0;
+  min-height: 100%;
+  background: var(--surface-2);
+  border-radius: 6px;
+  padding: 10px;
+}
+.kanban-column > header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 4px 2px 12px;
+}
+.kanban-column h2 {
+  font-size: 14px;
+  margin: 0;
+  font-weight: 550;
+}
+.kanban-column header small {
+  color: var(--tx-3);
+}
+.kanban-card {
+  padding: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  margin-bottom: 10px;
+  cursor: grab;
+}
+.kanban-card > a {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+.kanban-card > a:hover h3 {
+  color: var(--sienna-accent);
+  text-decoration: underline;
+}
+.kanban-card h3 {
+  font-size: 14px;
+  font-weight: 550;
+  line-height: 1.4;
+  margin: 8px 0;
+}
+.kanban-card p {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--tx-3);
+  margin: 0;
+}
+.kanban-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 12px;
+}
+.kanban-card-foot > span {
+  display: flex;
+  gap: 8px;
+}
+.kanban-card select {
+  appearance: auto;
+  font-size: 14px;
+  max-width: 100%;
+  min-width: 0;
+}
+@media (max-width: 640px) {
+  .kanban-tools {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+  .kanban-tools > section {
+    grid-column: 1/-1;
+  }
+  .kanban-tools > label {
+    grid-row: 3;
+    grid-column: 1;
+  }
+  .kanban-tools > .ds-popover {
+    grid-row: 3;
+    grid-column: 2;
+  }
+  .kanban-column {
+    flex: 0 0 calc(100% - 24px);
+    scroll-snap-align: start;
+  }
+  .kanban-columns {
+    min-height: 350px;
+    scroll-snap-type: x proximity;
+  }
+  .kanban-card select {
+    font-size: 16px;
+  }
+}
+
+.kanban-column > .pager,
+.kanban-column > .pager .r {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
+
+.kanban-card {
+  overflow-wrap: anywhere;
+}

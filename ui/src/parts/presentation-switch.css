@@ -1,0 +1,33 @@
+.editor-presentation {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+}
+.editor-presentation > button {
+  border: 0;
+  padding: 7px 10px;
+  background: transparent;
+  color: var(--tx-3);
+  border-radius: 4px;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.editor-presentation > button[aria-pressed="true"] {
+  background: var(--nav-selected-bg);
+  color: var(--tx);
+}
+.editor-presentation > button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+@media (max-width: 700px) {
+  .editor-presentation > button {
+    padding: 6px 8px;
+  }
+}

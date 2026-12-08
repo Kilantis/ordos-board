@@ -1,0 +1,26 @@
+{{- if and (not .Values.https) .Values.tlsSecret }}
+{{- fail "tlsSecret requires https: true" }}
+{{- end }}
+{{- if not (hasPrefix "https://" .Values.apiURL) }}
+{{- fail "apiURL must be an HTTPS origin" }}
+{{- end }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}
+  labels:
+    {{- include "ordos-board.labels" . | nindent 4 }}
+data:
+  config.yaml: |
+    listen: 0.0.0.0:8443
+    api-url: {{ .Values.apiURL | quote }}
+    data-directory: /var/lib/ordos-board/data
+    secrets-file: /etc/ordos-board/secrets/secrets.yaml
+    initial-admin: {{ .Values.initialAdmin | quote }}
+    {{- if not .Values.https }}
+    https: false
+    {{- else if .Values.tlsSecret }}
+    https:
+      certificate-file: /etc/ordos-board/tls/tls.crt
+      key-file: /etc/ordos-board/tls/tls.key
+    {{- end }}

@@ -1,0 +1,49 @@
+.discussion-panel {
+  position: relative;
+  background: var(--surface);
+}
+.discussion-panel-content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+.discussion-panel-content[hidden] {
+  display: none;
+}
+.discussion-panel > .discussion-toggle {
+  position: absolute;
+  top: 10px;
+  left: 7px;
+  z-index: 2;
+}
+@media (min-width: 1101px) {
+  .discussion-panel .conversation .rhead {
+    padding-left: 44px;
+    flex-wrap: wrap;
+  }
+  [data-page="intent"].unified-intent.page[data-comments-open="false"] {
+    grid-template-columns: minmax(0, 1fr) 44px;
+  }
+  .roadmap-layout.page:not(.with-chat) {
+    grid-template-columns: minmax(0, 1fr) 44px;
+  }
+}
+@media (max-width: 1100px) {
+  .roadmap-layout.page,
+  .roadmap-layout.with-chat {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .page[data-page] > .discussion-panel:not([hidden]) {
+    display: flex;
+    position: fixed;
+    inset: calc(var(--global-bar-height) + var(--mobile-menu-height)) 0 0;
+    height: auto;
+    min-height: 0;
+    z-index: 30;
+  }
+  .discussion-panel[hidden] {
+    display: none;
+  }
+}

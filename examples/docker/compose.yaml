@@ -1,0 +1,33 @@
+name: ordos-board
+
+services:
+  ordos-board:
+    build:
+      context: ../..
+      dockerfile: examples/docker/Dockerfile
+    restart: unless-stopped
+    stop_grace_period: 30s
+    command: ["--config", "/etc/ordos-board/config.yaml"]
+    ports:
+      - "127.0.0.1:8443:8443" # Replace 127.0.0.1 with your VPN or LAN address.
+    configs:
+      - source: configuration
+        target: /etc/ordos-board/config.yaml
+    secrets:
+      - source: credentials
+        target: ordos-board.yaml
+    volumes:
+      - ./data:/var/lib/ordos-board/data
+
+configs:
+  configuration:
+    file: ./config.yaml
+
+secrets:
+  credentials:
+    file: ./secrets.yaml
+
+networks:
+  default:
+    external: true
+    name: ordos

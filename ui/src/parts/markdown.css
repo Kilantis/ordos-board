@@ -1,0 +1,50 @@
+.message-markdown {
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.65;
+  min-width: 0;
+}
+.message-markdown > :first-child {
+  margin-top: 0;
+}
+.message-markdown > :last-child {
+  margin-bottom: 0;
+}
+.message-markdown p {
+  white-space: pre-wrap;
+  margin: 0.6em 0;
+}
+.message-markdown h1,
+.message-markdown h2,
+.message-markdown h3 {
+  font-size: 1.05em;
+  margin: 1em 0 0.4em;
+}
+.message-markdown ul,
+.message-markdown ol {
+  padding-left: 1.5em;
+}
+.message-markdown li + li {
+  margin-top: 0.3em;
+}
+.message-markdown a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.message-markdown code {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+}
+.message-markdown pre {
+  padding: 12px;
+  overflow-x: auto;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+.message-markdown blockquote {
+  margin-inline: 0;
+  padding-left: 12px;
+  border-left: 3px solid var(--line-2);
+  color: var(--tx-3);
+}

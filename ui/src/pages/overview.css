@@ -1,0 +1,232 @@
+[data-page="answer"] {
+  .wrap {
+    max-width: 1080px;
+  }
+
+  .lead {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    margin-bottom: var(--space-6);
+    flex-wrap: wrap;
+    padding: var(--space-4) var(--space-5);
+    background: var(--surface-2);
+    border-radius: var(--radius-lg);
+  }
+
+  .grp {
+    margin-bottom: var(--space-6);
+  }
+  .grp__h {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+    margin-bottom: var(--space-3);
+  }
+  .grp__t {
+    font-size: var(--text-body);
+    font-weight: var(--weight-semibold);
+    color: var(--tx);
+  }
+  .grp__n {
+    font-family: var(--font-sans);
+    font-size: 13px;
+    color: var(--tx-3);
+    margin-left: auto;
+  }
+
+  /* one notification waiting on the reader. */
+  .ask {
+    display: grid;
+    grid-template-columns: 64px minmax(0, 1fr) 96px;
+    gap: var(--space-3);
+    align-items: start;
+    color: var(--sienna-text);
+    text-decoration: none;
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: var(--radius-lg);
+    padding: var(--space-5);
+  }
+  .ask + .ask {
+    margin-top: var(--space-2);
+  }
+  .ask:hover {
+    border-color: var(--line-2);
+    background: var(--row-hover-bg);
+  }
+  /* a notification without an intent to open, such as a brainstorm reply */
+  .ask--flat {
+    cursor: default;
+  }
+  .ask--flat:hover {
+    border-color: var(--card-border);
+    background: var(--card-bg);
+  }
+  .ask__t {
+    font-size: var(--text-lg);
+    font-weight: var(--weight-semibold);
+    letter-spacing: -0.015em;
+  }
+  .ask__w {
+    font-family: var(--font-sans);
+    font-size: 13px;
+    color: var(--tx-3);
+    text-align: right;
+  }
+  .ask__w b {
+    display: block;
+    font-family: var(--font-sans);
+    font-size: var(--text-body);
+    font-weight: var(--weight-medium);
+    color: var(--tx-2);
+    letter-spacing: -0.01em;
+  }
+
+  .mov {
+    display: grid;
+    grid-template-columns: 64px minmax(0, 1fr) 158px 190px 84px;
+    gap: var(--space-3);
+    align-items: center;
+    color: var(--sienna-text);
+    text-decoration: none;
+    padding: var(--space-3) var(--space-4);
+    border-bottom: 1px solid var(--divider);
+  }
+  .mov:last-child {
+    border-bottom: 0;
+  }
+  .mov:hover {
+    background: var(--row-hover-bg);
+  }
+  .mov__t {
+    font-weight: var(--weight-medium);
+  }
+  .mov__s {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .mov__n {
+    font-family: var(--font-sans);
+    font-size: 13px;
+    color: var(--tx-3);
+    overflow-wrap: anywhere;
+  }
+  .bar {
+    flex: 1;
+    height: 4px;
+    border-radius: var(--radius-pill);
+    background: var(--progress-todo);
+    overflow: hidden;
+    min-width: 40px;
+  }
+  .bar i {
+    display: block;
+    height: 100%;
+    background: var(--progress-current);
+    border-radius: var(--radius-pill);
+  }
+  .mov__w {
+    font-family: var(--font-sans);
+    font-size: 13px;
+    color: var(--tx-3);
+    text-align: right;
+  }
+
+  /* on a phone the columns become lines: the state, then where it is, then how long */
+  @media (max-width: 900px) {
+    .ask,
+    .mov {
+      grid-template-columns: 64px minmax(0, 1fr);
+      grid-auto-rows: min-content;
+      row-gap: var(--space-2);
+      align-items: start;
+    }
+    .ask > *:nth-child(n + 3),
+    .mov > *:nth-child(n + 3) {
+      grid-column: 2;
+    }
+    .ask__w,
+    .mov__w {
+      text-align: left;
+    }
+    .pill--w {
+      width: auto;
+    }
+  }
+}
+[data-page="answer"] {
+  .home-summary {
+    display: flex;
+    align-items: center;
+    gap: var(--space-6);
+    flex-wrap: wrap;
+    padding-block: var(--space-4) var(--space-5);
+    margin-bottom: var(--space-5);
+    border-bottom: 1px solid var(--line);
+  }
+  .home-summary > div {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .home-summary b {
+    font-size: var(--text-2xl);
+    font-weight: var(--weight-medium);
+  }
+  .home-summary span {
+    color: var(--tx-3);
+    font-size: var(--text-sm);
+  }
+  .home-summary .ds-button {
+    margin-left: auto;
+  }
+}
+[data-page="answer"] .home-summary {
+  gap: 24px;
+  padding: 8px 0 12px;
+  margin-bottom: 12px;
+}
+[data-page="answer"] .home-summary > div {
+  flex-direction: row;
+  align-items: baseline;
+  gap: 8px;
+}
+[data-page="answer"] .work-tools {
+  padding: 0;
+  margin-bottom: 18px;
+}
+[data-page="answer"] .grp {
+  margin-bottom: 20px;
+}
+[data-page="answer"] .grp__h {
+  margin-bottom: 8px;
+}
+[data-page="answer"] .ask {
+  padding: 12px 14px;
+  border-radius: 4px;
+}
+@media (min-width: 901px) {
+  [data-page="answer"] .home-summary {
+    padding-top: 0;
+  }
+}
+
+[data-page="answer"] .ask > *,
+[data-page="answer"] .mov > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+[data-page="answer"] .home-empty {
+  padding: 16px;
+  color: var(--sienna-muted);
+  font-size: 14px;
+}
+[data-page="answer"] .grp__h {
+  flex-wrap: wrap;
+}
+
+.ds-button.overview-roadmap {
+  text-decoration: none;
+}

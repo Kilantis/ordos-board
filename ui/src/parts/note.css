@@ -1,0 +1,12 @@
+/* Inline feedback and errors. */
+
+.note {
+  margin: var(--space-4) 0;
+  font-size: var(--text-body);
+  color: var(--tx-3);
+  line-height: 1.6;
+  max-width: 72ch;
+}
+.note--error {
+  color: var(--status-stopped-text);
+}
