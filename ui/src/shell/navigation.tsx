@@ -7,6 +7,7 @@ import {
 } from "@kilantis/sienna/components/Navigation";
 import { SectionIcon } from "@kilantis/sienna/components/SectionIcon";
 import { Star } from "@kilantis/sienna/components/icons";
+import { may } from "../api/api";
 import { useSession } from "./queries";
 
 export interface Destination {
@@ -78,11 +79,10 @@ export const destinations: Destination[] = [
     needs: "iam.bindings.list",
   },
   {
-    // GET /iam/roles has no permission requirement: any authenticated caller
-    // may read the catalog.
     path: "/iam/roles",
     label: "Roles",
     group: "IAM",
+    needs: "iam.roles.list",
   },
   {
     path: "/process",
@@ -120,10 +120,10 @@ export function Navigation({ path }: { path: string }): ReactElement {
   const selected = selectedDestination(path);
   const session = useSession();
   const offered = destinations.filter(
-    (one) => !one.needs || (session?.permissions.includes(one.needs) ?? true),
+    (one) => !one.needs || may(session, one.needs),
   );
   const groups = [...new Set(offered.map((one) => one.group))];
-  const activeGroup = offered.find((one) => one.path === selected)?.group;
+  const activeGroup = destinations.find((one) => one.path === selected)?.group;
   const [expanded, setExpanded] = useState<Record<string, boolean>>({
     [activeGroup ?? "Work"]: true,
   });

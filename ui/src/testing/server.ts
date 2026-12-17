@@ -89,6 +89,7 @@ const everyPermission = [
   "iam.serviceAccounts.keys.get",
   "iam.serviceAccounts.keys.create",
   "iam.serviceAccounts.keys.delete",
+  "iam.roles.list",
   "iam.roles.update",
   "iam.roles.delete",
   "federations.list",
@@ -108,11 +109,12 @@ const everyPermission = [
 
 /** The builtin role catalog, mirroring ordos-board's four fixed roles closely
  * enough for UI testing; exact grants are a Go-level concern. */
+const nonAdminPermissions = everyPermission.filter((one) => !one.startsWith("iam."));
 const builtinRolePermissions: Record<string, string[]> = {
-  reader: everyPermission.filter(
+  reader: nonAdminPermissions.filter(
     (one) => one.endsWith(".list") || one.endsWith(".get"),
   ),
-  editor: everyPermission.filter(
+  editor: nonAdminPermissions.filter(
     (one) =>
       one.endsWith(".list") ||
       one.endsWith(".get") ||

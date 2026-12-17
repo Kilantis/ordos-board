@@ -84,6 +84,7 @@ test("the IAM section is ordered Users, Service accounts, Identity federations, 
   const sidebar = within(
     await screen.findByRole("navigation", { name: "Sections" }),
   );
+  await sidebar.findByRole("link", { name: "Roles" });
   const group = sidebar
     .getByRole("heading", { name: "IAM" })
     .closest(".ds-nav-section");
@@ -322,6 +323,38 @@ test("users can be narrowed by a name filter", async () => {
   });
   await waitFor(() => expect(screen.queryByText("bob")).toBeNull());
   expect(await screen.findByText(signedIn)).toBeTruthy();
+});
+
+test("the Roles link and page require iam.roles.list, including after revocation", async () => {
+  allows("iam.roles.list");
+  opened("/iam/roles");
+  await screen.findByRole("button", { name: "Reader" });
+  expect(screen.getByRole("link", { name: "Roles" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Add a role" })).toBeNull();
+
+  expect(screen.queryByRole("link", { name: "Assign roles" })).toBeNull();
+
+  allows("iam.roles.update");
+  await queryClient.invalidateQueries({ queryKey: ["session"] });
+  await screen.findByText("You do not have permission to view roles.");
+  expect(screen.queryByRole("link", { name: "Roles" })).toBeNull();
+  expect(screen.queryByRole("region", { name: "Roles" })).toBeNull();
+});
+
+test("assignment editors without iam.roles.list can enter known role names", async () => {
+  allows("iam.bindings.list", "iam.bindings.principals.update");
+  opened("/iam/assignments");
+  fireEvent.click(await screen.findByRole("button", {
+    name: `Change the role for ${signedIn}`,
+  }));
+  expect(screen.queryByRole("link", { name: "View permissions" })).toBeNull();
+  expect(screen.queryByRole("link", { name: "Roles" })).toBeNull();
+  expect(queryClient.getQueryData(["roles"])).toBeUndefined();
+  fireEvent.change(screen.getByLabelText("Roles (one name per line)"), {
+    target: { value: "admin\nreader" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Save roles" }));
+  await screen.findByText(`${signedIn} now holds Admin, Reader.`);
 });
 
 test("built-in roles are shown read-only; a custom role can be added", async () => {

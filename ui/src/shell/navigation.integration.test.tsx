@@ -8,6 +8,7 @@ afterEach(() => localStorage.removeItem("ordos-board-side"));
 test("collapsed navigation opens section links and returns focus when closed", async () => {
   start();
   opened("/iam/users");
+  await screen.findByRole("link", { name: "Roles" });
   fireEvent.click(
     await screen.findByRole("button", { name: "Collapse navigation" }),
   );

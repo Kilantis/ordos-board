@@ -146,7 +146,7 @@ func TestListingAndReadingDoNotChangeAnything(t *testing.T) {
 			access.IAMServiceAccountsKeysList, access.IAMServiceAccountsKeysGet, access.IAMUsersSessionsList,
 			access.WebhooksDeliveriesList,
 			access.FederationsList, access.FederationsGet,
-			access.IAMBindingsList, access.IAMBindingsRolesGet, access.IAMBindingsPrincipalsGet:
+			access.IAMRolesList, access.IAMBindingsList, access.IAMBindingsRolesGet, access.IAMBindingsPrincipalsGet:
 			want = false
 		}
 		if got := permission.Changes(); got != want {
