@@ -10,12 +10,29 @@ import (
 	"code.kilantis.com/ordos-board/internal/access"
 )
 
-func TestAuthenticatedRoleCatalog(t *testing.T) {
+func TestRoleCatalogRequiresListPermission(t *testing.T) {
 	b := serve(t)
 	reader := b.account(t, "ana", access.RoleReader)
-	answered := reader.get(t, "/iam/roles")
+	admin := b.account(t, "beatriz", access.RoleAdmin)
+	if got := admin.send(t, request{method: http.MethodPut, path: "/iam/roles/role-reader?allowMissing=true",
+		body: map[string]any{"permissions": []string{"iam.roles.list"}}}); got.status != http.StatusOK {
+		t.Fatalf("creating the role: %d %s", got.status, got.raw)
+	}
+	roleReader := b.account(t, "carla", "role-reader")
+	for _, path := range []string{"/iam/roles", "/iam/roles/admin"} {
+		if got := reader.get(t, path); got.status != http.StatusForbidden {
+			t.Errorf("reader GET %s: %d %s", path, got.status, got.raw)
+		}
+		if got := roleReader.get(t, path); got.status != http.StatusOK {
+			t.Errorf("with iam.roles.list GET %s: %d %s", path, got.status, got.raw)
+		}
+	}
+	if got := admin.get(t, "/iam/roles/admin"); got.status != http.StatusOK {
+		t.Errorf("admin reading a role: %d %s", got.status, got.raw)
+	}
+	answered := admin.get(t, "/iam/roles")
 	if answered.status != http.StatusOK {
-		t.Fatalf("a reader listing roles: %d %s", answered.status, answered.raw)
+		t.Fatalf("admin listing roles: %d %s", answered.status, answered.raw)
 	}
 	var roles []struct {
 		Name    string `json:"name"`

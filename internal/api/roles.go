@@ -47,10 +47,9 @@ type roleOutput struct{ Body RoleBody }
 type rolesOutput struct{ Body []RoleBody }
 type permissionsOutput struct{ Body []PermissionBody }
 
-// mountRoles registers role management. Any authenticated caller can read
-// the role and permission catalogs.
+// mountRoles registers role management and the permission catalog.
 func (s *Server) mountRoles(group huma.API) {
-	mountAuthenticated(group, huma.Operation{
+	mount(group, access.IAMRolesList, huma.Operation{
 		OperationID: "list-roles", Method: http.MethodGet, Path: "/iam/roles",
 		Summary: "List builtin and custom roles",
 	}, func(ctx context.Context, _ *struct{}) (*rolesOutput, error) {
@@ -65,7 +64,7 @@ func (s *Server) mountRoles(group huma.API) {
 		return answer, nil
 	})
 
-	mountAuthenticated(group, huma.Operation{
+	mount(group, access.IAMRolesList, huma.Operation{
 		OperationID: "get-role", Method: http.MethodGet, Path: "/iam/roles/{name}",
 		Summary: "Read one role's permissions",
 	}, func(ctx context.Context, in *roleNameInput) (*roleOutput, error) {

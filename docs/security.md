@@ -184,9 +184,11 @@ filter on the ID or display name, applied before pagination.
 
 `PUT /iam/roles/{name}` replaces a custom role's `permissions`. Add
 `allowMissing=true` to create a missing role; otherwise it returns 404.
-`GET /iam/roles` lists builtin and custom roles, and `GET /iam/permissions`
-provides the permission catalog. Custom roles cannot use builtin names. Callers
-can grant only permissions they already have, including when editing a role.
+`GET /iam/roles` and `GET /iam/roles/{name}` require `iam.roles.list` to read
+roles and their permissions. Only `admin` has this permission by default.
+Any signed-in caller can read the permission catalog at `GET /iam/permissions`.
+Custom roles cannot use builtin names. Callers can grant only permissions they
+already have, including when editing a role.
 Permissions are resolved on every authenticated request, so assignment and role
 changes take effect on the next request. `DELETE /iam/roles/{name}` rejects
 builtin roles and returns 409 if the role is still assigned.

@@ -3,6 +3,7 @@ import { RoleSelect } from "@kilantis/sienna/components/RoleSelect";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMay } from "../shell/queries";
 import { PageActions } from "../shell/page-actions";
 import { PageFrame } from "../parts/page-frame";
 import { roles, type BoardRole, type RoleInfo } from "../api/configuration";
@@ -26,7 +27,8 @@ export function roleLabel(role: BoardRole): string {
 
 /** Builtin roles and any custom roles this board has defined. */
 export function useRoleCatalog() {
-  return useQuery({ queryKey: ["roles"], queryFn: roles });
+  const enabled = useMay("iam.roles.list");
+  return useQuery({ queryKey: ["roles"], queryFn: roles, enabled });
 }
 
 /** How a set of roles reads: each name joined, or "No role" when empty. */
@@ -48,6 +50,25 @@ export function RoleMultiSelect({
   onChange: (roles: BoardRole[]) => void;
 }) {
   const catalog = useRoleCatalog();
+  if (!catalog.isEnabled) {
+    return (
+      <label className="fld">
+        {label} (one name per line)
+        <textarea
+          disabled={disabled}
+          defaultValue={values.join("\n")}
+          onChange={(event) =>
+            onChange(
+              event.target.value
+                .split("\n")
+                .map((name) => name.trim())
+                .filter(Boolean),
+            )
+          }
+        />
+      </label>
+    );
+  }
   const known = catalog.data ?? [];
   const missing = values.filter(
     (role) => !known.some((one) => one.name === role),

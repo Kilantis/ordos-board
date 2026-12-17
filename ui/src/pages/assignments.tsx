@@ -97,10 +97,12 @@ export function Assignments() {
     {
       key: "role",
       label: "Role",
-      options: (catalog.data ?? []).map((one) => ({
-        value: one.name,
-        label: roleLabel(one.name),
-      })),
+      options: catalog.isEnabled
+        ? catalog.data?.map((one) => ({
+            value: one.name,
+            label: roleLabel(one.name),
+          }))
+        : undefined,
     },
   ];
   const filterTags: FilterTag[] = [
@@ -114,9 +116,11 @@ export function Assignments() {
       view="assignments"
       title="IAM"
       related={
-        <Link className="ds-button ds-button--quiet" to="/iam/roles">
-          View permissions
-        </Link>
+        catalog.isEnabled && (
+          <Link className="ds-button ds-button--quiet" to="/iam/roles">
+            View permissions
+          </Link>
+        )
       }
       action={
         mayCreate && (

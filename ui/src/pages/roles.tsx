@@ -13,7 +13,8 @@ import {
   useAccountAction,
   useRoleCatalog,
 } from "./iam";
-import { useMay } from "../shell/queries";
+import { may } from "../api/api";
+import { useMay, useSession } from "../shell/queries";
 import {
   deleteRole,
   permissions,
@@ -23,8 +24,17 @@ import {
 } from "../api/configuration";
 
 export function Roles() {
+  const session = useSession();
+  if (!session) return null;
+  if (!may(session, "iam.roles.list")) {
+    return <p role="alert">You do not have permission to view roles.</p>;
+  }
+  return <RoleCatalog />;
+}
+
+function RoleCatalog() {
   const catalog = useRoleCatalog();
-  const mayCreate = useMay("iam.roles.update");
+  const mayListBindings = useMay("iam.bindings.list");
   const mayUpdate = useMay("iam.roles.update");
   const mayDelete = useMay("iam.roles.delete");
   const { busy, notice, error, run } = useAccountAction([["roles"]]);
@@ -50,12 +60,14 @@ export function Roles() {
       view="roles"
       title="Roles"
       related={
-        <Link className="ds-button ds-button--quiet" to="/iam/assignments">
-          Assign roles
-        </Link>
+        mayListBindings && (
+          <Link className="ds-button ds-button--quiet" to="/iam/assignments">
+            Assign roles
+          </Link>
+        )
       }
       action={
-        mayCreate && (
+        mayUpdate && (
           <div className="iam-actions">
             <Button
               variant="quiet"
@@ -105,7 +117,7 @@ export function Roles() {
         </p>
       )}
 
-      {mayCreate && adding && (
+      {mayUpdate && adding && (
         <RoleEditor
           error={error}
           busy={busy}
