@@ -34,7 +34,7 @@ func (s *Server) mountMCP() error {
 		prefix := strings.Split(strings.TrimPrefix(path, routes+"/"), "/")[0]
 		prefix, _, _ = strings.Cut(prefix, ":")
 		switch prefix {
-		case "intents", "topics", "process", "runs", "notifications", "settings", "webhooks", "objects":
+		case "intents", "topics", "process", "runs", "ordos", "notifications", "settings", "webhooks", "objects":
 		default:
 			continue
 		}

@@ -113,8 +113,9 @@ step. No restart is needed.
 `/settings` stores the upload limit (`uploadLimit`), the ordos address and the
 intent ID prefix (`idPrefix`) in SQLite. The ordos address is the setting
 `connections.ordosAddress`, read and written as `ordosAddress` on `/settings`.
-The interface uses it as the default endpoint and audience of a new webhook;
-the board does not call it otherwise.
+The interface uses it as the default endpoint and audience of a new webhook,
+and the board reads the [runs in progress](ordos.md#5-read-the-runs-in-progress)
+there.
 `/process` stores the ordered workflow states; `/webhooks` manages outgoing calls.
 Settings and process PUTs require the observed `version`. Webhook handlers check
 the version they read while applying their edit. All share the configuration

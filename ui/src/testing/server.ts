@@ -1231,6 +1231,10 @@ const routes: Record<string, (request: TestRequest) => Response> = {
     return jsonResponse(fixturePage(items, request.query));
   },
 
+  // The board reads ordos when asked; the fixture's ordos runs nothing.
+  "GET /ordos/runs": () =>
+    jsonResponse({ address: testBoard().ordosAddress, items: [] }),
+
   "GET /notifications": (request) => {
     const q = request.query;
     let items = notificationLog();

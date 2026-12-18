@@ -174,6 +174,27 @@
     background: transparent;
     border-color: transparent;
   }
+  .ordos-run {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 110px 170px 110px auto;
+    align-items: center;
+    gap: var(--space-5);
+    padding: var(--space-5);
+    border-bottom: 1px solid var(--line);
+  }
+  .ordos-run:last-child {
+    border: 0;
+  }
+  .ordos-run p {
+    margin: 6px 0 0;
+    color: var(--tx-3);
+    font-size: var(--text-sm);
+  }
+  @media (max-width: 760px) {
+    .ordos-run {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+  }
   .execution-progress {
     display: flex;
     flex-direction: column;
@@ -303,6 +324,13 @@
 [data-view="runs"] .execution-row {
   padding: 12px 14px;
   gap: 14px;
+}
+[data-view="runs"] .ordos-run {
+  padding: 12px 14px;
+  gap: 14px;
+}
+[data-view="runs"] .ordos-runs {
+  margin-bottom: 24px;
 }
 [data-view="runs"] .execution-title {
   display: flex;

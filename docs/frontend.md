@@ -82,6 +82,8 @@ delivery. Composite API views have explicit size limits described in
 [API](api.md#pagination-and-limits).
 
 Roadmap, Brainstorming, Activity and Runs request one cursor page at a time.
+Runs also reads the runs in progress from `GET /ordos/runs`, which has no
+pages, on the same refresh interval as the other queries.
 The shared pagination hook remembers visited cursors for Previous / Next; the
 number shown counts visited pages and is never sent to the server. Filters,
 sort and page size reset this history. Refresh reads only the displayed page.

@@ -94,3 +94,71 @@ test("execution detail identifies the intent and links back to executions", asyn
       .getAttribute("href"),
   ).toBe("/runs");
 });
+
+test("runs shows what ordos is executing and links each run", async () => {
+  start();
+  respondOnce("GET", "/ordos/runs", 200, {
+    address: "https://ordos.example.net",
+    items: [
+      {
+        id: "run-7",
+        workflow: "coding",
+        state: "running",
+        step: "implement",
+        since: new Date(Date.now() - 300_000).toISOString(),
+        steps: [
+          { name: "plan", state: "done" },
+          { name: "implement", state: "current" },
+          { name: "review", state: "pending" },
+        ],
+        element: "ord-42",
+        intent: "ORD-42",
+        title: "The docker runner",
+        url: "https://ordos.example.net/runs/run-7",
+      },
+      {
+        id: "run-9",
+        workflow: "review",
+        state: "queued",
+        since: new Date().toISOString(),
+        element: "ord-99",
+        url: "https://ordos.example.net/runs/run-9",
+      },
+    ],
+  });
+  opened("/runs");
+  const section = (
+    await screen.findByRole("heading", { name: "Running in ordos" })
+  ).closest("section")!;
+  const running = await within(section).findByRole("article", {
+    name: "Run run-7",
+  });
+  expect(within(running).getByText("coding · implement")).toBeDefined();
+  expect(within(running).getByText("1 / 3 steps done")).toBeDefined();
+  expect(
+    within(running).getByRole("link", { name: /ORD-42/ }).getAttribute("href"),
+  ).toBe("/intents/ORD-42");
+  expect(
+    within(running)
+      .getByRole("link", { name: "Open run-7 in ordos" })
+      .getAttribute("href"),
+  ).toBe("https://ordos.example.net/runs/run-7");
+  // ordos may run for an intent this board does not hold.
+  const unknown = within(section).getByRole("article", { name: "Run run-9" });
+  expect(within(unknown).getByText("intent/ord-99")).toBeDefined();
+  expect(within(unknown).getByText("Not started")).toBeDefined();
+});
+
+test("runs says why ordos cannot be read and keeps the reported runs", async () => {
+  start();
+  respondOnce("GET", "/ordos/runs", 200, {
+    address: "https://ordos.example.net",
+    problem: "ordos could not be reached: connection refused",
+    items: [],
+  });
+  opened("/runs");
+  await screen.findByText(
+    "ordos cannot be read: ordos could not be reached: connection refused",
+  );
+  expect(await screen.findByText("The docker runner")).toBeDefined();
+});

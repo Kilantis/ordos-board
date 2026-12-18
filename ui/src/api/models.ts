@@ -274,6 +274,30 @@ export interface RunsPage extends SnapshotMetadata {
   items: RunSummary[];
 }
 
+/** A queued, running or paused run in ordos, read when the page asks. */
+export interface OrdosRun {
+  id: string;
+  workflow: string;
+  state: "queued" | "running" | "paused";
+  step?: string;
+  since: string;
+  steps: { name: string; state: "done" | "current" | "pending" }[];
+  /** The element ordos runs it for, such as ord-42. */
+  element: string;
+  /** The intent the element names, when exactly one does. */
+  intent?: string;
+  title?: string;
+  url: string;
+}
+
+/** What ordos is executing for intents, or why it could not be read. */
+export interface OrdosRuns extends SnapshotMetadata {
+  address?: string;
+  problem?: string;
+  truncated: boolean;
+  items: OrdosRun[];
+}
+
 /** A page of the board's persisted event log, across every intent. */
 export interface ActivityPage extends SnapshotMetadata {
   next?: string;

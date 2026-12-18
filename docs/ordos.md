@@ -49,7 +49,8 @@ account; see [incoming federation](security.md#incoming-federation).
 Under **Configuration → Settings**, set the ordos address: the origin of the
 ordos server, such as `https://ordos.example.net`. It is stored as
 `connections.ordosAddress` and exposed as `ordosAddress` on `/api/v1/settings`.
-The interface uses it as the default endpoint and audience of new webhooks.
+The interface uses it as the default endpoint and audience of new webhooks,
+and the board reads the [runs in progress](#5-read-the-runs-in-progress) there.
 
 ## 3. Send webhooks to ordos
 
@@ -101,3 +102,34 @@ readers, and a webhook can trigger on the event.
 Jobs in ordos can also file a proof with `PUT /api/v1/intents/{intent}/proof`
 and comments on the intent. See [Runs](api.md#runs) for the request bodies and
 [document formats](formats/README.md) for proofs.
+
+## 5. Read the runs in progress
+
+**Runs** also lists what ordos is executing for intents right now: queued,
+running and paused runs, including those no job has reported. The board reads
+them from ordos each time the page refreshes, through
+[`GET /api/v1/ordos/runs`](api.md#runs-in-ordos), and stores nothing.
+
+The board reads ordos's `GET /api/v1/elements` with the same identity as the
+webhooks it sends to that ordos:
+
+- When a webhook's audience is the ordos address and it uses `federation`, the
+  board presents a token it signs itself, addressed to that audience. Bind a
+  role granting `elements.list` to the board's federated principal in ordos,
+  for example the one the federation's attributes map the board's issuer to:
+
+  ```sh
+  ordos role create ordos-board-reader --permission elements.list
+  ordos iam-binding create --principal 'fed:board:issuer:https://board.example.net' --role ordos-board-reader
+  ```
+
+- Otherwise, the board reads as a service. It signs an assertion with its
+  outgoing key, addressed to the ordos address, and exchanges it at
+  `{ordos address}/api/v1/auth/token`. In ordos, create a service account
+  named after the board's signing account (**Configuration → Signing key**
+  shows it, `ordos-board` by default), register the board's public key from
+  `GET /api/v1/signingKey`, and bind it to a role granting `elements.list`.
+
+The ordos address must be the origin ordos's tokens are addressed to. When the
+board cannot read ordos, **Runs** says why and still lists the reported runs.
+

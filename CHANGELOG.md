@@ -7,3 +7,8 @@ Notable changes to this project are listed here. The format follows
 ## [Unreleased]
 
 No version has been released yet.
+
+### Added
+
+- **Runs** lists the queued, running and paused runs ordos is executing for
+  intents, read from ordos's API on request through `GET /api/v1/ordos/runs`.
