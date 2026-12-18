@@ -136,6 +136,12 @@ func deliveryProblem(err error) string {
 	return message[:end] + "…"
 }
 
+// TransportProblem describes a failed HTTP exchange in the same bounded words
+// a delivery records, without quoting anything the server sent.
+func TransportProblem(err error) string {
+	return deliveryProblem(transportCause(err))
+}
+
 // transportCause keeps known connection failures. Other HTTP errors can quote
 // response headers, including a malformed redirect containing credentials.
 func transportCause(err error) error {
@@ -253,6 +259,19 @@ func (s *Sender) signing(ctx context.Context) (access.ServiceCredentials, error)
 		return access.ServiceCredentials{}, ErrNoCredentials
 	}
 	return credentials, nil
+}
+
+// Credential produces the bearer credential the board presents to audience
+// as another client of the same server, such as the ordos reader: a token
+// exchanged at the audience, or one the board signs itself for a federation.
+func (s *Sender) Credential(ctx context.Context, mode Authentication, audience string) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, Timeout)
+	defer cancel()
+	switch mode {
+	case AsService, AsFederation:
+		return s.credential(ctx, Call{Name: "ordos runs", Authentication: mode, Audience: audience})
+	}
+	return "", fmt.Errorf("the %q authentication presents no credential", mode)
 }
 
 // token exchanges the server’s signed assertion for an access token at the configured audience.

@@ -2,7 +2,10 @@
 
 ordos-board is one Go process serving an HTTP API and a built React interface for one
 project. Pages read stored data; they do not need ordos to answer synchronously.
-ordos executes workflows and reports results using ordinary service accounts.
+The one exception is the list of runs in progress, which the board reads from
+ordos when asked and does not store; when ordos does not answer, that list says
+so and the rest of the page is unaffected. ordos executes workflows and reports
+results using ordinary service accounts.
 
 ## Concepts
 
@@ -27,6 +30,7 @@ The Go module is at the repository root.
 | `discussion` | Comments, topics and attachments |
 | `notification` | The persisted event log and its per-account read markers |
 | `calls` | Webhook configuration, rendering and HTTP delivery |
+| `ordos` | Reading ordos's runs in progress through its public API |
 | `configuration` | Editable workflow and webhook configuration |
 | `settings` | Startup YAML files |
 | `validate` | Shared field-validation errors |

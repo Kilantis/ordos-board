@@ -24,6 +24,7 @@ import (
 	"code.kilantis.com/ordos-board/internal/federation"
 	intentStore "code.kilantis.com/ordos-board/internal/intent/store"
 	notificationStore "code.kilantis.com/ordos-board/internal/notification/store"
+	"code.kilantis.com/ordos-board/internal/ordos"
 	proofStore "code.kilantis.com/ordos-board/internal/proof/store"
 )
 
@@ -63,6 +64,9 @@ type Options struct {
 	// Sender delivers configured outgoing calls.
 	Sender     *calls.Sender
 	Deliveries *callStore.Store
+	// Ordos reads what ordos is executing now. Nil reads it with the Sender's
+	// credentials.
+	Ordos *ordos.Reader
 	// Signing describes the board's own outgoing credentials. Only the public
 	// half is ever reported.
 	Signing     configuration.Signing
@@ -103,6 +107,9 @@ func New(options Options) (*Server, error) {
 	}
 	if options.Now == nil {
 		options.Now = time.Now
+	}
+	if options.Ordos == nil {
+		options.Ordos = ordos.NewReader(options.Sender.Credential, options.Now)
 	}
 	installFormat()
 
@@ -202,6 +209,7 @@ func (s *Server) mount() {
 	s.mountProcess(group)
 	s.mountIntents(group)
 	s.mountRuns(group)
+	s.mountOrdos(group)
 	s.mountProofs(group)
 	s.mountDiscussion(group)
 	s.mountObjects(group)

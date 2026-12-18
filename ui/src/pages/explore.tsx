@@ -7,16 +7,19 @@ import { PageFrame } from "../parts/page-frame";
 import { useState } from "react";
 import type { ReactElement, ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
+import { Status } from "@kilantis/sienna/components/Status";
+import type { StatusTone } from "@kilantis/sienna/components/Status";
 import {
   activity,
   runs,
+  ordosRuns,
   intent,
   processDefinition as readProcessDefinition,
 } from "../api/api";
-import type { Intent, RunSummary } from "../api/api";
+import type { Intent, OrdosRun, RunSummary } from "../api/api";
 import { errorMessage } from "../api/errors";
 import { useProcessDefinition } from "../process";
-import { formatDuration, formatTime } from "../format";
+import { formatDuration, formatElapsed, formatTime } from "../format";
 import { Note } from "../parts/note";
 import { State } from "../parts/pill";
 import { useApiQuery } from "../shell/queries";
@@ -141,6 +144,10 @@ function RunsBrowse(): ReactElement {
       {processDefinitionAnswer.data && !processDefinitionAnswer.data.ok && (
         <Note error>{errorMessage(processDefinitionAnswer.data.error)}</Note>
       )}
+      <OrdosRunsSection />
+      <div className="section-heading">
+        <h2>Reported runs</h2>
+      </div>
       <div className="explore-toolbar">
         <FilterTags
           label="Run filters"
@@ -179,6 +186,101 @@ function RunsBrowse(): ReactElement {
         }}
       />
     </PageFrame>
+  );
+}
+
+/** The runs ordos is executing now, read from ordos on every refresh. */
+function OrdosRunsSection(): ReactElement {
+  const answer = useApiQuery(["ordos-runs"], ordosRuns);
+  const live = answer.data?.ok ? answer.data.value : undefined;
+  const items = live?.items ?? [];
+  return (
+    <section className="ordos-runs" aria-labelledby="ordos-runs-heading">
+      <div className="section-heading">
+        <h2 id="ordos-runs-heading">Running in ordos</h2>
+        {live && !live.problem && (
+          <span className="muted">
+            {items.length} active · read {formatTime(live.updatedAt)}
+          </span>
+        )}
+      </div>
+      {!answer.data && <Note>Reading ordos.</Note>}
+      {answer.data && !answer.data.ok && (
+        <Note error>{errorMessage(answer.data.error)}</Note>
+      )}
+      {live?.problem && <Note>{`ordos cannot be read: ${live.problem}`}</Note>}
+      {live && !live.problem && (
+        <div className="card">
+          {items.map((run) => (
+            <OrdosRunRow key={run.id} run={run} />
+          ))}
+          {!items.length && <Empty>Nothing is running in ordos.</Empty>}
+        </div>
+      )}
+      {live?.truncated && (
+        <Note>More intents have active runs than one reading shows.</Note>
+      )}
+    </section>
+  );
+}
+
+const ordosTones: Record<OrdosRun["state"], StatusTone> = {
+  running: "running",
+  queued: "waiting",
+  paused: "neutral",
+};
+
+function OrdosRunRow({ run }: { run: OrdosRun }): ReactElement {
+  const done = run.steps.filter((step) => step.state === "done").length;
+  return (
+    <article className="ordos-run" aria-label={`Run ${run.id}`}>
+      <div>
+        <div className="execution-title">
+          {run.intent ? (
+            <Link
+              className="intent-link"
+              to="/intents/$intent"
+              params={{ intent: run.intent }}
+            >
+              <span className="id">{run.intent}</span>
+              <span aria-hidden="true">–</span>
+              <h3>{run.title}</h3>
+            </Link>
+          ) : (
+            <span className="id">intent/{run.element}</span>
+          )}
+        </div>
+        <p>
+          {run.workflow}
+          {run.step && ` · ${run.step}`}
+        </p>
+      </div>
+      <Status tone={ordosTones[run.state]}>{run.state}</Status>
+      <div className="execution-progress">
+        {run.steps.length > 0 ? (
+          <>
+            <span>
+              {done} / {run.steps.length} steps done
+            </span>
+            <progress value={done} max={run.steps.length} />
+          </>
+        ) : (
+          <span>Not started</span>
+        )}
+      </div>
+      <span className="muted">
+        {run.state === "queued" ? "waiting" : "for"} {formatElapsed(run.since)}
+      </span>
+      <a
+        className="text-link"
+        href={run.url}
+        target="_blank"
+        rel="noreferrer"
+        aria-label={`Open ${run.id} in ordos`}
+      >
+        ordos ↗
+      </a>
+    </article>
   );
 }
 

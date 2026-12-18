@@ -12,6 +12,7 @@ All routes use `/api/v1`. The browser and integrations use the same API, with
 | Intent lifecycle | `POST /intents/{intent}:close`, `:open`, `:transition`, `:reorder` |
 | Dependencies | `GET /intents/{intent}/dependencies` (written through `PATCH /intents/{intent}`) |
 | Runs | `GET`/`POST /runs`, `GET`/`PUT /runs/{run}`; see [Runs](#runs) |
+| Runs in ordos | `GET /ordos/runs`; see [Runs in ordos](#runs-in-ordos) |
 | Proof | `GET`/`PUT /intents/{intent}/proof` (one per intent) |
 | Intent comments | `GET`/`POST /intents/{intent}/comments`, `PUT`/`DELETE /intents/{intent}/comments/{comment}` |
 | Topics | `GET`/`POST /topics`, `GET`/`PUT`/`DELETE /topics/{topic}` |
@@ -209,6 +210,50 @@ board records a `run.mergeRequest.ready` event: on the first report of a ready
 request, or when a request changes from empty or draft to ready. The event
 carries `{{intent.id}}` and `{{run.id}}` for webhooks and counts toward the
 intent's `pending` flag.
+
+## Runs in ordos
+
+`GET /ordos/runs` returns the queued, running and paused runs that ordos is
+executing for intents at the time of the request. The board reads them from
+the configured ordos address and stores none of it; it requires `runs.list`.
+The board identifies itself to ordos as its webhooks to that address do:
+through a federation when one of them uses `federation`, as a service otherwise.
+See [Read the runs in progress](ordos.md#5-read-the-runs-in-progress).
+
+```json
+{
+  "address": "https://ordos.example.net",
+  "items": [
+    {
+      "id": "run-7",
+      "workflow": "coding",
+      "state": "running",
+      "step": "implement",
+      "since": "2026-12-01T10:00:00Z",
+      "steps": [{"name": "plan", "state": "done"}, {"name": "implement", "state": "current"}],
+      "element": "ord-42",
+      "intent": "ORD-42",
+      "title": "Add a docker runner",
+      "url": "https://ordos.example.net/runs/run-7"
+    }
+  ]
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `address` | The ordos address read; omitted when none is configured. |
+| `problem` | Why ordos could not be read, such as a missing address, a missing signing key, a refused token or an unreachable server. `items` is then empty. The answer is still 200. |
+| `truncated` | More than 1000 intents had active runs; only the first ones are listed. |
+| `items` | Started runs first, then queued ones, each oldest first, as ordos orders them per intent. |
+| `state` | `queued`, `running` or `paused`. |
+| `since` | When a started run started, or when a queued run was created. |
+| `steps` | For a started run, the workflow's steps, each `done`, `current` or `pending`. |
+| `element` | The intent's identifier as ordos normalizes it: lowercase, other characters than letters and digits read as hyphens. |
+| `intent`, `title` | The board intent whose identifier, in lowercase with dots read as hyphens, equals `element`. Omitted when no intent, or more than one, matches. |
+| `url` | The run in ordos's interface. |
+
+A reading takes at most ten seconds.
 
 ## Notifications
 

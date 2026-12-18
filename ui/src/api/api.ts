@@ -13,6 +13,8 @@ import type {
   RunStep,
   RunSummary,
   RunsPage,
+  OrdosRun,
+  OrdosRuns,
   ActivityPage,
   DetailField,
   SummaryPoint,
@@ -623,6 +625,26 @@ export function runs(query: {
       };
     });
     return { updatedAt: new Date().toISOString(), next: body.next, items };
+  });
+}
+
+/** Read the runs ordos is executing for intents. The board asks ordos at
+ * the time of the request; a problem says why ordos could not be read. */
+export function ordosRuns(): Promise<ApiResult<OrdosRuns>> {
+  return result(async () => {
+    const body = await read<{
+      address?: string;
+      problem?: string;
+      truncated?: boolean;
+      items: (Omit<OrdosRun, "steps"> & { steps?: OrdosRun["steps"] })[];
+    }>("/ordos/runs");
+    return {
+      updatedAt: new Date().toISOString(),
+      address: body.address,
+      problem: body.problem,
+      truncated: body.truncated ?? false,
+      items: body.items.map((run) => ({ ...run, steps: run.steps ?? [] })),
+    };
   });
 }
 

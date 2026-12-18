@@ -50,6 +50,13 @@ type board struct {
 
 func serve(t *testing.T) *board {
 	t.Helper()
+	return serveWith(t, nil)
+}
+
+// serveWith serves a board whose options a test adjusts before the server is
+// built.
+func serveWith(t *testing.T, adjust func(*api.Options)) *board {
+	t.Helper()
 	database, err := db.Memory(t.Context())
 	if err != nil {
 		t.Fatalf("opening the database: %v", err)
@@ -100,7 +107,7 @@ func serve(t *testing.T) *board {
 	if err := keys.Ensure(t.Context(), one.now); err != nil {
 		t.Fatal(err)
 	}
-	handler, err := api.New(api.Options{
+	options := api.Options{
 		SigningKeys: keys,
 		Guard:       guard, APIURL: origin,
 		Accounts:      one.accounts,
@@ -117,7 +124,11 @@ func serve(t *testing.T) *board {
 		},
 		Log: slog.New(slog.DiscardHandler),
 		Now: func() time.Time { return one.now },
-	})
+	}
+	if adjust != nil {
+		adjust(&options)
+	}
+	handler, err := api.New(options)
 	if err != nil {
 		t.Fatalf("building the server: %v", err)
 	}
