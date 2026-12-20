@@ -28,7 +28,8 @@ import type {
   Intent as IntentData,
   DocumentSection,
 } from "../api/api";
-import { useApiQuery, useMay } from "../shell/queries";
+import { useApiQuery } from "../shell/queries";
+import { useAllowed } from "../shell/permissions";
 import { stateName, allStates, useProcessDefinition } from "../process";
 import { Conversation } from "../parts/conversation";
 import { markThreadRead } from "../api/reading";
@@ -54,13 +55,14 @@ export function OneIntent({
   }, [compact]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const mayMove = useMay("intents.transition");
-  const mayClose = useMay("intents.close");
-  const mayReopen = useMay("intents.open");
-  const mayWrite = useMay("intents.update");
-  const mayEdit = useMay("intents.comments.update");
-  const mayErase = useMay("intents.comments.delete");
-  const mayMarkRead = useMay("intents.notifications.list");
+  const can = useAllowed();
+  const mayMove = can("transition-intent") === true;
+  const mayClose = can("close-intent") === true;
+  const mayReopen = can("open-intent") === true;
+  const mayWrite = can("patch-intent") === true;
+  const mayEdit = can("edit-intent-comment") === true;
+  const mayErase = can("delete-intent-comment") === true;
+  const mayMarkRead = can("mark-intent-notifications-read") === true;
   const [writing, setWriting] = useState(false);
   const intentData = answer.data?.ok ? answer.data.value : undefined;
   const closed = intentData?.closed ?? false;
@@ -375,8 +377,9 @@ function Dependencies({
   closed: boolean;
 }) {
   const cache = useQueryClient();
-  const mayLink = useMay("intents.update");
-  const mayUnlink = useMay("intents.update");
+  const can = useAllowed();
+  const mayLink = can("patch-intent") === true;
+  const mayUnlink = can("patch-intent") === true;
   const [after, setAfter] = useState("");
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState(false);

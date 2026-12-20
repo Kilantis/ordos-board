@@ -12,7 +12,7 @@ previous one.
 | --- | --- |
 | Packaging scripts | Unit tests of the packaging tool. |
 | Go | Formatting, vet, unit and integration tests with the race detector. |
-| Frontend | The design system copy check, TypeScript, unit and integration tests. |
+| Frontend | The design system copy check, the generated operation list, TypeScript, unit and integration tests. |
 | Production binaries / Linux amd64, Linux arm64, macOS arm64 | Development and production builds, a clean source tree check, and the server archive. |
 
 The server has no cgo dependency, so every platform is cross-compiled on Linux.

@@ -4,11 +4,12 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@kilantis/sienna/components/Button";
 import { AddIntent } from "../pages/roadmap";
 import { PageActions } from "../shell/page-actions";
-import { useMay } from "../shell/queries";
+import { useAllowed } from "../shell/permissions";
 import { createIntent } from "../api/api";
 import { errorMessage } from "../api/errors";
 export function AddIntentAction({ children }: { children?: ReactNode }) {
-  const mayCreate = useMay("intents.create");
+  const can = useAllowed();
+  const mayCreate = can("create-intent") === true;
   const cache = useQueryClient();
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("");

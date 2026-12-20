@@ -7,7 +7,7 @@ import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Drawer } from "../parts/drawer";
 import { ActionReport, IamPage, useAccountAction } from "./iam";
-import { useMay } from "../shell/queries";
+import { useAllowed } from "../shell/permissions";
 import { FilterTags } from "../parts/filter-tags";
 import type { FilterFieldOption, FilterTag } from "../parts/filter-tags";
 import { Pager } from "../parts/pager";
@@ -37,10 +37,11 @@ export function Federations() {
   const [name, setName] = useState("");
   const [size, setSize] = useState(20);
   const page = usePageCursor({ name, size });
-  const mayList = useMay("federations.list");
-  const mayCreate = useMay("federations.create");
-  const mayUpdate = useMay("federations.update");
-  const mayDelete = useMay("federations.delete");
+  const can = useAllowed();
+  const mayList = can("list-federations") === true;
+  const mayCreate = can("create-federation") === true;
+  const mayUpdate = can("update-federation") === true;
+  const mayDelete = can("delete-federation") === true;
   const list = useQuery({
     queryKey: ["federations", name, page.cursor, size],
     queryFn: () => federationPage(name, page.cursor, size),

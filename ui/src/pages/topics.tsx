@@ -9,7 +9,7 @@ import { ApiFailure } from "../api/http";
 import { errorMessage } from "../api/errors";
 import { PageActions } from "../shell/page-actions";
 import { useRef, useState } from "react";
-import { useMay } from "../shell/queries";
+import { useAllowed } from "../shell/permissions";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -54,9 +54,10 @@ export function Topics({ named }: { named?: string }) {
   const [archived, setArchived] = useState(false);
   const [size, setSize] = useState(20);
   const [busy, setBusy] = useState(false);
-  const mayCreate = useMay("topics.create");
-  const mayUpdate = useMay("topics.update");
-  const mayDelete = useMay("topics.delete");
+  const can = useAllowed();
+  const mayCreate = can("start-topic") === true;
+  const mayUpdate = can("update-topic") === true;
+  const mayDelete = can("delete-topic") === true;
   const [deleting, setDeleting] = useState<string>();
   const deleteButton = useRef<HTMLButtonElement>(null);
   const [error, setError] = useState("");
@@ -409,7 +410,8 @@ export function Topics({ named }: { named?: string }) {
   );
 }
 function TopicConversation({ topic }: { topic: Topic }) {
-  const mayRead = useMay("topics.comments.get");
+  const can = useAllowed();
+  const mayRead = can("list-topic-comments") === true;
   return (
     <Conversation
       about="topics"

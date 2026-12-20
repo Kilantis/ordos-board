@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactElement } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useRouter } from "@tanstack/react-router";
+import type { AnyRoute, AnyRouter } from "@tanstack/react-router";
 import {
   Navigation as SharedNavigation,
   NavSection,
@@ -7,6 +8,7 @@ import {
 } from "@kilantis/sienna/components/Navigation";
 import { SectionIcon } from "@kilantis/sienna/components/SectionIcon";
 import { Star } from "@kilantis/sienna/components/icons";
+import { pageAllowed, useAllowed } from "./permissions";
 import { useSession } from "./queries";
 
 export interface Destination {
@@ -15,9 +17,6 @@ export interface Destination {
   label: string;
 
   group: string;
-
-  /** The permission a reader needs for this page to be worth offering. */
-  needs?: string;
 }
 
 export const destinations: Destination[] = [
@@ -57,29 +56,23 @@ export const destinations: Destination[] = [
     path: "/iam/users",
     label: "Users",
     group: "IAM",
-    needs: "iam.users.list",
   },
   {
     path: "/iam/service-accounts",
     label: "Service accounts",
     group: "IAM",
-    needs: "iam.serviceAccounts.list",
   },
   {
     path: "/iam/federations",
     label: "Identity federations",
     group: "IAM",
-    needs: "federations.list",
   },
   {
     path: "/iam/assignments",
     label: "Role assignments",
     group: "IAM",
-    needs: "iam.bindings.list",
   },
   {
-    // GET /iam/roles has no permission requirement: any authenticated caller
-    // may read the catalog.
     path: "/iam/roles",
     label: "Roles",
     group: "IAM",
@@ -88,42 +81,45 @@ export const destinations: Destination[] = [
     path: "/process",
     label: "Editor",
     group: "Process",
-    needs: "process.get",
   },
   {
     path: "/webhooks",
     label: "Webhooks",
     group: "Process",
-    needs: "webhooks.list",
   },
   {
     path: "/webhooks/deliveries",
     label: "Deliveries",
     group: "Process",
-    needs: "webhooks.deliveries.list",
   },
   {
     path: "/settings",
     label: "Settings",
     group: "Configuration",
-    needs: "settings.get",
   },
   {
     path: "/signing-key",
     label: "Signing key",
     group: "Configuration",
-    needs: "signingKey.get",
   },
 ];
 
 export function Navigation({ path }: { path: string }): ReactElement {
   const selected = selectedDestination(path);
   const session = useSession();
+  const can = useAllowed();
+  const router = useRouter();
+  // A destination is offered when the page it opens may open.
   const offered = destinations.filter(
-    (one) => !one.needs || (session?.permissions.includes(one.needs) ?? true),
+    (one) =>
+      pageAllowed(
+        can,
+        routeAt(router, one.path)?.options.staticData?.access,
+        {},
+      ) === true,
   );
   const groups = [...new Set(offered.map((one) => one.group))];
-  const activeGroup = offered.find((one) => one.path === selected)?.group;
+  const activeGroup = destinations.find((one) => one.path === selected)?.group;
   const [expanded, setExpanded] = useState<Record<string, boolean>>({
     [activeGroup ?? "Work"]: true,
   });
@@ -234,4 +230,8 @@ function selectedDestination(path: string): string | undefined {
     }
   }
   return selectedPath;
+}
+
+function routeAt(router: AnyRouter, path: string): AnyRoute | undefined {
+  return (router.routesByPath as Record<string, AnyRoute | undefined>)[path];
 }

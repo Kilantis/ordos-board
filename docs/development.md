@@ -98,6 +98,28 @@ and an `api-url` matching the preview origin.
 `ORDOS_BOARD_HOSTS` set its bind address and allowed hostnames. See
 [Frontend](frontend.md) for the interface's structure.
 
+### Permissions in the interface
+
+`./run.sh ui operations` writes `ui/src/api/operations.ts` from the Go route
+declarations, without starting a server or opening a database: each
+operation's `x-ordos-board-permission` as `operationPermissions`. CI checks
+that the committed file matches.
+
+The interface decides what it shows from the operations it calls, never from
+permission names of its own (`ui/src/shell/permissions.ts`):
+
+- A page declares its access on its route (`staticData.access`): the operation
+  of its main read, at least one of several (`anyOf`), or a choice from its
+  search parameters. The navigation offers the page and the page opens only
+  when the access is allowed; otherwise the page shows a refusal.
+- A control is shown when the caller may call the operation it triggers.
+- A section that needs another read is left out when that read is refused.
+- A form that needs a read to be filled in, such as the roles to choose from,
+  requires that read as well as its write.
+
+`useAllowed()` answers for one or more operations, all required; combine
+answers with `&&` and `||`.
+
 ## Design system
 
 The interface imports shared components as `@kilantis/sienna/...`, resolved

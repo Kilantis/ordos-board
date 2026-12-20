@@ -4,7 +4,7 @@ import { Button } from "@kilantis/sienna/components/Button";
 import { useState } from "react";
 import { useBlocker } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMay } from "../shell/queries";
+import { useAllowed } from "../shell/permissions";
 import {
   webhooks,
   createWebhook,
@@ -52,8 +52,9 @@ function eventLabel(event: string): string {
 
 export function Webhooks() {
   const list = useQuery({ queryKey: ["webhooks"], queryFn: webhooks });
-  const mayReadSettings = useMay("settings.get");
-  const mayReadProcess = useMay("process.get");
+  const can = useAllowed();
+  const mayReadSettings = can("get-settings") === true;
+  const mayReadProcess = can("get-process") === true;
   const settings = useQuery({
     queryKey: ["settings"],
     queryFn: readSettings,
@@ -96,10 +97,11 @@ function Editor({
   states: { key: string; name: string }[];
 }) {
   const cache = useQueryClient();
-  const mayCreate = useMay("webhooks.create");
-  const mayUpdate = useMay("webhooks.update");
-  const mayDelete = useMay("webhooks.delete");
-  const mayTest = useMay("webhooks.test");
+  const can = useAllowed();
+  const mayCreate = can("create-webhook") === true;
+  const mayUpdate = can("update-webhook") === true;
+  const mayDelete = can("delete-webhook") === true;
+  const mayTest = can("test-webhook") === true;
   const [selected, setSelected] = useState("");
   const [draft, setDraft] = useState<Webhook>();
   const [isNew, setIsNew] = useState(false);

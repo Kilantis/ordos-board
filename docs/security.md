@@ -188,7 +188,9 @@ filter on the ID or display name, applied before pagination.
 provides the permission catalog. Custom roles cannot use builtin names. Callers
 can grant only permissions they already have, including when editing a role.
 Permissions are resolved on every authenticated request, so assignment and role
-changes take effect on the next request. `DELETE /iam/roles/{name}` rejects
+changes take effect on the next request. The API contract names the permission
+each operation requires (`x-ordos-board-permission`); the interface shows only
+the pages and actions whose operations the caller may call. `DELETE /iam/roles/{name}` rejects
 builtin roles and returns 409 if the role is still assigned.
 
 A binding identifies its principal as an account ID for a user, `sa:<name>` for

@@ -5,7 +5,7 @@ import { useState } from "react";
 import { deliveries, retryDelivery, type Delivery } from "../api/configuration";
 import { usePageCursor } from "../parts/pagination";
 import { Pager } from "../parts/pager";
-import { useMay } from "../shell/queries";
+import { useAllowed } from "../shell/permissions";
 import { PageFrame } from "../parts/page-frame";
 import "./settings.css";
 import "./settings-editor.css";
@@ -14,7 +14,8 @@ export function WebhookDeliveries() {
   const [size, setSize] = useState(20);
   const pagination = usePageCursor({ size });
   const cache = useQueryClient();
-  const mayRetry = useMay("webhooks.deliveries.retry");
+  const can = useAllowed();
+  const mayRetry = can("retry-webhook-delivery") === true;
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const q = useQuery({

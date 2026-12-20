@@ -13,7 +13,7 @@ import {
   useAccountAction,
   useRoleCatalog,
 } from "./iam";
-import { useMay } from "../shell/queries";
+import { useAllowed } from "../shell/permissions";
 import {
   deleteRole,
   permissions,
@@ -24,9 +24,10 @@ import {
 
 export function Roles() {
   const catalog = useRoleCatalog();
-  const mayCreate = useMay("iam.roles.update");
-  const mayUpdate = useMay("iam.roles.update");
-  const mayDelete = useMay("iam.roles.delete");
+  const can = useAllowed();
+  const mayCreate = can("save-role") === true;
+  const mayUpdate = can("save-role") === true;
+  const mayDelete = can("delete-role") === true;
   const { busy, notice, error, run } = useAccountAction([["roles"]]);
   const [adding, setAdding] = useState(false);
   const [viewing, setViewing] = useState<string>();

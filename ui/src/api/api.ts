@@ -32,11 +32,6 @@ export type * from "./models";
 /** API adapters. Screen models live in models.ts; HTTP response types stay here. */
 import { ApiFailure, setCSRFToken, read, write } from "./http";
 
-/** Whether the signed-in caller holds a permission. */
-export function may(session: Session | undefined, permission: string): boolean {
-  return session?.permissions.includes(permission) ?? false;
-}
-
 function sessionOf(body: SessionBody): Session {
   return {
     account: body.account.id,

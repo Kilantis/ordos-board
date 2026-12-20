@@ -54,8 +54,10 @@ requires `intents.notifications.list`; marking topic comments as read requires
 with a proof ID on comments written from a proof.
 
 Project data and reading markers live on the server. Browser storage holds
-local preferences and drafts. The server authorizes writes even when the
-interface hides unavailable actions. The state-update permission exposes every
+local preferences and drafts. The interface hides the pages and actions whose
+API operations the caller may not call, as described in
+[Development](development.md#permissions-in-the-interface); the server
+authorizes every request regardless. The state-update permission exposes every
 configured state, referenced by stable key rather than its display name.
 
 Runtime settings and workflow edits submit the configuration version they read.

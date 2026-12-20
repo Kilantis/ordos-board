@@ -62,8 +62,16 @@ jobs:
           node-version: '22'
           cache: npm
           cache-dependency-path: ui/package-lock.json
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
       - name: Check the design system copy
         run: ./run.sh design-system check
+      - name: Check the generated operation list
+        run: |
+          ./ui/tools/operations.sh
+          git diff --exit-code -- ui/src/api/operations.ts
       - name: Types, unit and integration tests
         run: ./run.sh ui
 

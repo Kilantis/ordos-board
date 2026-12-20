@@ -101,38 +101,26 @@ func (s *Server) mountNotifications(group huma.API) {
 		return answer, nil
 	})
 
-	mountAuthenticated(group, huma.Operation{
+	mountReadMarker(s, group, access.NotificationsList, huma.Operation{
 		OperationID: "mark-notification-read", Method: http.MethodPost, Path: "/notifications/{notification}:markRead",
 		Summary: "Mark a notification as read", DefaultStatus: http.StatusNoContent,
-	}, func(ctx context.Context, in *markNotificationInput) (*struct{}, error) {
-		caller, err := s.requirePermissions(ctx, access.NotificationsList)
-		if err != nil {
-			return nil, err
-		}
+	}, func(ctx context.Context, caller access.Caller, in *markNotificationInput) (*struct{}, error) {
 		return nil, s.apiError(ctx, "acknowledge the notification",
 			s.options.Notifications.MarkRead(ctx, caller.ID, in.Notification, s.options.Now()))
 	})
 
-	mountAuthenticated(group, huma.Operation{
+	mountReadMarker(s, group, access.NotificationsList, huma.Operation{
 		OperationID: "mark-all-notifications-read", Method: http.MethodPost, Path: "/notifications:markRead",
 		Summary: "Mark all current notifications as read", DefaultStatus: http.StatusNoContent,
-	}, func(ctx context.Context, _ *struct{}) (*struct{}, error) {
-		caller, err := s.requirePermissions(ctx, access.NotificationsList)
-		if err != nil {
-			return nil, err
-		}
+	}, func(ctx context.Context, caller access.Caller, _ *struct{}) (*struct{}, error) {
 		return nil, s.apiError(ctx, "acknowledge the notifications",
 			s.options.Notifications.MarkAllRead(ctx, caller.ID, s.options.Now()))
 	})
 
-	mountAuthenticated(group, huma.Operation{
+	mountReadMarker(s, group, access.IntentsNotificationsList, huma.Operation{
 		OperationID: "mark-intent-notifications-read", Method: http.MethodPost, Path: "/intents/{intent}/notifications:markRead",
 		Summary: "Mark an intent's current notifications as read", DefaultStatus: http.StatusNoContent,
-	}, func(ctx context.Context, in *markIntentNotificationsInput) (*struct{}, error) {
-		caller, err := s.requirePermissions(ctx, access.IntentsNotificationsList)
-		if err != nil {
-			return nil, err
-		}
+	}, func(ctx context.Context, caller access.Caller, in *markIntentNotificationsInput) (*struct{}, error) {
 		if _, err := s.options.Intents.Get(ctx, in.Intent); err != nil {
 			return nil, s.apiError(ctx, "read the intent", err)
 		}

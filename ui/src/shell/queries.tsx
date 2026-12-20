@@ -1,6 +1,6 @@
 import { ApiFailure } from "../api/http";
 import type { ApiResult, Session } from "../api/api";
-import { may, session } from "../api/api";
+import { session } from "../api/api";
 import { QueryClient, useQuery } from "@tanstack/react-query";
 
 export const queryClient = new QueryClient({
@@ -44,9 +44,4 @@ export function useApiQuery<T>(
 export function useSession(): Session | undefined {
   const answer = useApiQuery(["session"], session);
   return answer.data?.ok ? answer.data.value : undefined;
-}
-
-/** Whether the caller holds a permission, while the session is still loading. */
-export function useMay(permission: string): boolean {
-  return may(useSession(), permission);
 }

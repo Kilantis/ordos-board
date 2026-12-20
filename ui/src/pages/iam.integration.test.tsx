@@ -84,6 +84,7 @@ test("the IAM section is ordered Users, Service accounts, Identity federations, 
   const sidebar = within(
     await screen.findByRole("navigation", { name: "Sections" }),
   );
+  await sidebar.findByRole("link", { name: "Roles" });
   const group = sidebar
     .getByRole("heading", { name: "IAM" })
     .closest(".ds-nav-section");

@@ -4,7 +4,7 @@ import type { Attachment, Message } from "../api/api";
 import { comments, uploadFile } from "../api/api";
 import { errorMessage } from "../api/errors";
 import { ApiFailure } from "../api/http";
-import { useMay } from "../shell/queries";
+import { useAllowed } from "../shell/permissions";
 import { useQueryClient } from "@tanstack/react-query";
 import { formatTime, formatBytes } from "../format";
 import { MarkdownText } from "./markdown";
@@ -40,10 +40,15 @@ export function Conversation({
   note?: string;
 }) {
   const cache = useQueryClient();
-  const mayEdit = useMay(`${about}.comments.update`);
-  const mayDelete = useMay(`${about}.comments.delete`);
-  const mayComment = useMay(`${about}.comments.create`);
-  const mayAttach = useMay("objects.create");
+  const can = useAllowed();
+  const intents = about === "intents";
+  const mayEdit =
+    can(intents ? "edit-intent-comment" : "edit-topic-comment") === true;
+  const mayDelete =
+    can(intents ? "delete-intent-comment" : "delete-topic-comment") === true;
+  const mayComment =
+    can(intents ? "write-intent-comment" : "write-topic-comment") === true;
+  const mayAttach = can("create-object") === true;
   const [history, setHistory] = useState<{ items: Message[]; next?: string }>();
   const [loadingHistory, setLoadingHistory] = useState(false);
   useEffect(() => setHistory(undefined), [thread]);

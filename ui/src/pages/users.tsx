@@ -14,7 +14,8 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useRouter } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { formatRelativeDate } from "../format";
-import { useMay, useSession } from "../shell/queries";
+import { useSession } from "../shell/queries";
+import { useAllowed } from "../shell/permissions";
 import { Drawer } from "../parts/drawer";
 import { FilterTags } from "../parts/filter-tags";
 import type { FilterFieldOption, FilterTag } from "../parts/filter-tags";
@@ -50,11 +51,12 @@ export function Users() {
     queryFn: () => userPage(name, page.cursor, size),
   });
   const signedIn = useSession()?.account ?? "";
-  const mayCreate = useMay("iam.users.create");
-  const mayUpdate = useMay("iam.users.update");
-  const mayResetPassword = useMay("iam.users.resetPassword");
-  const mayRemove = useMay("iam.users.delete");
-  const maySeeSessions = useMay("iam.users.sessions.list");
+  const can = useAllowed();
+  const mayCreate = can("create-user") === true;
+  const mayUpdate = can("update-user") === true;
+  const mayResetPassword = can("reset-user-password") === true;
+  const mayRemove = can("delete-user") === true;
+  const maySeeSessions = can("list-user-sessions") === true;
   const { busy, notice, error, run } = useAccountAction([
     ["users"],
     ["sessions"],
@@ -687,7 +689,8 @@ function Sessions({
     queryFn: () => sessionsOf(login),
   });
   const sessions = sessionQuery.data ?? [];
-  const mayRevoke = useMay("iam.users.sessions.revoke");
+  const can = useAllowed();
+  const mayRevoke = can("revoke-user-session") === true;
   return (
     <Drawer
       frame={frame}

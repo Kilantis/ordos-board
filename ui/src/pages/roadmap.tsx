@@ -13,7 +13,8 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { createIntent, roadmap, reorder } from "../api/api";
 import { PageActions } from "../shell/page-actions";
 import { useQueryClient } from "@tanstack/react-query";
-import { useApiQuery, useMay } from "../shell/queries";
+import { useApiQuery } from "../shell/queries";
+import { useAllowed } from "../shell/permissions";
 import { allStates, useProcessDefinition } from "../process";
 import { usePageCursor } from "../parts/pagination";
 import { Pager } from "../parts/pager";
@@ -65,8 +66,9 @@ export function Roadmap({ search }: { search: RoadmapSearch }) {
   const [title, setTitle] = useState("");
   const [want, setWant] = useState("");
   const cache = useQueryClient();
-  const mayWrite = useMay("intents.create");
-  const mayReorder = useMay("intents.reorder");
+  const can = useAllowed();
+  const mayWrite = can("create-intent") === true;
+  const mayReorder = can("reorder-intent") === true;
   const set = (patch: Partial<RoadmapSearch>) =>
     void go({ search: { ...search, ...patch }, replace: true });
   const stateOptions = allStates(processDefinition).map((s) => ({
