@@ -120,7 +120,10 @@ const overviewPage = createRoute({
   getParentRoute: () => framed,
   path: "/",
   component: Overview,
-  staticData: { heading: () => "overview" } satisfies RouteMetadata,
+  staticData: {
+    access: "list-intents",
+    heading: () => "overview",
+  } satisfies RouteMetadata & RouteAccess,
 });
 
 const roadmap = createRoute({
@@ -431,8 +434,9 @@ const execution = createRoute({
     />
   ),
   staticData: {
+    access: "get-intent",
     heading: (named) => `${named.intent} · execution`,
-  } satisfies RouteMetadata,
+  } satisfies RouteMetadata & RouteAccess,
 });
 
 // Show the unmatched address.

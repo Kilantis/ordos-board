@@ -163,14 +163,12 @@ interface SessionBody {
 /* Turning the board's shapes into the ones the screens draw. */
 
 function processDefinitionOf(body: ProcessBody): ProcessDefinition {
-  const states = body.states.map(
-    (one): ProcessState => ({
-      key: one.key,
-      name: one.name,
-      note: one.note ?? "",
-      outside: one.outside,
-    }),
-  );
+  const states = body.states.map((one): ProcessState => ({
+    key: one.key,
+    name: one.name,
+    note: one.note ?? "",
+    outside: one.outside,
+  }));
   return {
     updatedAt: body.updatedAt,
     version: body.version,
@@ -266,21 +264,25 @@ export function processDefinition(): Promise<ApiResult<ProcessDefinition>> {
   );
 }
 
-/** Read recent unread notifications and open intents. */
-export function overview(): Promise<ApiResult<OverviewData>> {
+/** Read open intents and, when asked, recent unread notifications. */
+export function overview(
+  notifications: boolean,
+): Promise<ApiResult<OverviewData>> {
   return result(async () => {
     const [actions, moving] = await Promise.all([
-      read<{ items: Notification[]; next?: string }>("/notifications", {
-        query: { unread: true, perIntent: "top", limit: 10 },
-      }),
+      notifications
+        ? read<{ items: Notification[]; next?: string }>("/notifications", {
+            query: { unread: true, perIntent: "top", limit: 10 },
+          })
+        : undefined,
       read<{ items: IntentBody[]; total: number }>("/intents", {
         query: { closed: false, order: "updated", limit: 10 },
       }),
     ]);
     return {
       updatedAt: new Date().toISOString(),
-      pendingActions: actions.items,
-      moreActions: Boolean(actions.next),
+      pendingActions: actions?.items,
+      moreActions: Boolean(actions?.next),
       openIntents: moving.total,
       activeIntents: moving.items.map(itemOf),
     };

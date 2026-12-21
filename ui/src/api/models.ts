@@ -35,8 +35,7 @@ export interface ApiError {
 
 /** A page adapter's result or structured API error. */
 export type ApiResult<T> =
-  | { ok: true; value: T }
-  | { ok: false; error: ApiError };
+  { ok: true; value: T } | { ok: false; error: ApiError };
 
 /** Resource update time; aggregated lists may use their fetch time. */
 export interface SnapshotMetadata {
@@ -55,9 +54,12 @@ export interface Notification {
   at: string;
 }
 
-/** Recent unread notifications and open intents. */
+/**
+ * Recent unread notifications and open intents. The notifications are absent
+ * when they were not read.
+ */
 export interface OverviewData extends SnapshotMetadata {
-  pendingActions: Notification[];
+  pendingActions?: Notification[];
   moreActions: boolean;
   openIntents: number;
   activeIntents: RoadmapItem[];

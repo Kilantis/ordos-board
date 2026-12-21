@@ -18,13 +18,17 @@ import {
 } from "../format";
 import { Note } from "../parts/note";
 import { State } from "../parts/pill";
+import { useAllowed } from "../shell/permissions";
 import { useApiQuery } from "../shell/queries";
 import { useProcessDefinition } from "../process";
 import "./overview.css";
 
 /** Overview of pending decisions, reviews and active work. */
 export function Overview(): ReactElement {
-  const answer = useApiQuery(["to-answer"], overview);
+  const notifications = useAllowed()("list-notifications") === true;
+  const answer = useApiQuery(["to-answer", notifications], () =>
+    overview(notifications),
+  );
   const processDefinition = useProcessDefinition();
   return (
     <PageFrame page="answer">
@@ -49,16 +53,19 @@ function OverviewContent({
   overview: OverviewData;
   processDefinition: ProcessDefinition | undefined;
 }): ReactElement {
+  const actions = overview.pendingActions;
   return (
     <>
       <div className="home-summary">
-        <div>
-          <b>
-            {overview.pendingActions.length}
-            {overview.moreActions ? "+" : ""}
-          </b>
-          <span>Unread activity</span>
-        </div>
+        {actions !== undefined && (
+          <div>
+            <b>
+              {actions.length}
+              {overview.moreActions ? "+" : ""}
+            </b>
+            <span>Unread activity</span>
+          </div>
+        )}
         <div>
           <b>{overview.openIntents}</b>
           <span>Open intents</span>
@@ -72,22 +79,20 @@ function OverviewContent({
           </Link>
         </PageActions>
       </div>
-      {overview.pendingActions.length > 0 && (
+      {actions !== undefined && actions.length > 0 && (
         <section className="grp">
           <div className="grp__h">
             <span className="grp__t">Unread activity</span>
-            {overview.pendingActions.length > 1 && (
-              <span className="grp__n">{overview.pendingActions.length}</span>
+            {actions.length > 1 && (
+              <span className="grp__n">{actions.length}</span>
             )}
           </div>
-          {overview.pendingActions.map((one) => (
+          {actions.map((one) => (
             <NotificationCard key={one.id} notification={one} />
           ))}
         </section>
       )}
-      {overview.pendingActions.length === 0 && (
-        <Note>No unread notifications.</Note>
-      )}
+      {actions?.length === 0 && <Note>No unread notifications.</Note>}
       <section className="grp">
         <div className="grp__h">
           <span className="grp__t">Recently updated intents</span>
