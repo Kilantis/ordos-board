@@ -16,3 +16,18 @@ No version has been released yet.
   page opened by its address without that access shows a refusal.
 - The contract names the permission of the read-marker routes
   (`POST .../notifications:markRead`, `POST /topics/{topic}/comments:markRead`).
+
+### Changed
+
+- Operations on the same data share one permission, and a GET on a collection
+  uses `list`. Custom roles holding a merged or renamed permission hold the
+  permission that now covers its routes:
+  - `objects.metadata.get` becomes `objects.get`.
+  - `iam.serviceAccounts.keys.list` and `iam.serviceAccounts.keys.get` become
+    `iam.serviceAccounts.get`.
+  - `iam.bindings.principals.get` and `iam.bindings.roles.get` become
+    `iam.bindings.get`; `iam.bindings.principals.update/delete`,
+    `iam.bindings.roles.update/delete` and `iam.bindings.replaceAll` become
+    `iam.bindings.update`.
+  - `intents.comments.get` and `topics.comments.get` become
+    `intents.comments.list` and `topics.comments.list`.

@@ -50,7 +50,7 @@ Interval refresh pauses while the browser tab is hidden. Refresh must preserve
 drafts, unsaved settings and folded document sections. Reading is explicit;
 opening a page does not acknowledge it. Marking intent notifications as read
 requires `intents.notifications.list`; marking topic comments as read requires
-`topics.comments.get`. Proof and intent comments use the same thread,
+`topics.comments.list`. Proof and intent comments use the same thread,
 with a proof ID on comments written from a proof.
 
 Project data and reading markers live on the server. Browser storage holds

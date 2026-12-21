@@ -40,6 +40,33 @@ origin's root, outside `/api/v1`. Both are public: they are what a receiver of a
 [federation-authenticated call](security.md#outgoing-federation) reads to verify
 the token this board signed.
 
+## Permissions
+
+Permissions are named `<resource>.<verb>`, following route nesting:
+`intents.comments.create` and `iam.serviceAccounts.keys.delete`. An operation
+has its own permission, named after it:
+
+- A standard operation uses its verb: `list` and `get` for GET on a collection
+  or a resource, `create`, `update` and `delete`.
+- An action uses its own verb: `:close` requires `intents.close`.
+
+Operations share a permission when they read or change the same data, so that
+holding one without the other would serve no purpose. HEAD uses the permission
+of GET on the same path, and PUT and PATCH are both the resource's `update`.
+Reading a resource covers its metadata and the views nested under it, such as
+an object's metadata or a service account's keys; changing it covers every
+operation that changes it, such as `iam.bindings.update` for one principal's
+roles, one role's principals or every assignment at once. Marking a collection
+as read uses the permission that lists it. Operations keep separate permissions
+when someone may need one without the other: listing and reading, as listing
+shows names but not contents; updating and deleting; an action and its inverse,
+such as `intents.close` and `intents.open`; listing and revoking sessions;
+creating and deleting keys; and resetting a password.
+
+Permissions are granted through roles only. The contract names each
+operation's permission (`x-ordos-board-permission`), and `GET /iam/permissions`
+lists the catalog.
+
 ## Writes
 
 Account and service-key identifiers are single URL path segments. They cannot
@@ -224,7 +251,7 @@ for that intent as read. Read markers belong to the caller.
 
 Topic comment counts use separate conversation markers.
 `POST /topics/{topic}/comments:markRead` marks that topic's current comments as
-read for the caller and requires `topics.comments.get`. It also applies to the
+read for the caller and requires `topics.comments.list`. It also applies to the
 reserved `roadmap` topic. Opening a conversation does not mark it as read;
 later comments remain unread. Notification acknowledgements do not change these
 conversation markers.

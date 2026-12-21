@@ -49,12 +49,12 @@ const (
 	ProcessUpdate Permission = "process.update"
 
 	// Comment permissions are scoped to the parent resource.
-	IntentsCommentsGet    Permission = "intents.comments.get"
+	IntentsCommentsList   Permission = "intents.comments.list"
 	IntentsCommentsCreate Permission = "intents.comments.create"
 	IntentsCommentsUpdate Permission = "intents.comments.update"
 	IntentsCommentsDelete Permission = "intents.comments.delete"
 
-	TopicsCommentsGet    Permission = "topics.comments.get"
+	TopicsCommentsList   Permission = "topics.comments.list"
 	TopicsCommentsCreate Permission = "topics.comments.create"
 	TopicsCommentsUpdate Permission = "topics.comments.update"
 	TopicsCommentsDelete Permission = "topics.comments.delete"
@@ -66,11 +66,11 @@ const (
 	TopicsDelete Permission = "topics.delete"
 
 	// Attachment access is granted independently from comment access.
-	ObjectsMetadataGet Permission = "objects.metadata.get"
-	ObjectsList        Permission = "objects.list"
-	ObjectsGet         Permission = "objects.get"
-	ObjectsCreate      Permission = "objects.create"
-	ObjectsDelete      Permission = "objects.delete"
+	// ObjectsGet covers an object's contents and metadata.
+	ObjectsList   Permission = "objects.list"
+	ObjectsGet    Permission = "objects.get"
+	ObjectsCreate Permission = "objects.create"
+	ObjectsDelete Permission = "objects.delete"
 
 	// Webhooks configure outgoing calls.
 	WebhooksList   Permission = "webhooks.list"
@@ -103,6 +103,7 @@ const (
 	IAMUsersSessionsRevoke Permission = "iam.users.sessions.revoke"
 
 	// Service accounts have separate permissions from human accounts.
+	// IAMServiceAccountsGet also reads the account's keys.
 	IAMServiceAccountsList   Permission = "iam.serviceAccounts.list"
 	IAMServiceAccountsGet    Permission = "iam.serviceAccounts.get"
 	IAMServiceAccountsCreate Permission = "iam.serviceAccounts.create"
@@ -111,8 +112,6 @@ const (
 
 	// A key is created and revoked, never updated: replacing a key's material
 	// would silently change a credential. Issue a new one, then delete the old.
-	IAMServiceAccountsKeysList   Permission = "iam.serviceAccounts.keys.list"
-	IAMServiceAccountsKeysGet    Permission = "iam.serviceAccounts.keys.get"
 	IAMServiceAccountsKeysCreate Permission = "iam.serviceAccounts.keys.create"
 	IAMServiceAccountsKeysDelete Permission = "iam.serviceAccounts.keys.delete"
 
@@ -127,17 +126,12 @@ const (
 	FederationsUpdate Permission = "federations.update"
 	FederationsDelete Permission = "federations.delete"
 
-	// IAMBindingsReplaceAll is separate from scoped mutations because it can
-	// change every principal's role assignments at once.
-	IAMBindingsList        Permission = "iam.bindings.list"
-	IAMBindingsReplaceAll  Permission = "iam.bindings.replaceAll"
-	IAMBindingsRolesGet    Permission = "iam.bindings.roles.get"
-	IAMBindingsRolesUpdate Permission = "iam.bindings.roles.update"
-	IAMBindingsRolesDelete Permission = "iam.bindings.roles.delete"
-
-	IAMBindingsPrincipalsGet    Permission = "iam.bindings.principals.get"
-	IAMBindingsPrincipalsUpdate Permission = "iam.bindings.principals.update"
-	IAMBindingsPrincipalsDelete Permission = "iam.bindings.principals.delete"
+	// IAMBindingsList reads every assignment; IAMBindingsGet reads one role's
+	// principals or one principal's roles. IAMBindingsUpdate covers every
+	// change to assignments, from one principal to all of them.
+	IAMBindingsList   Permission = "iam.bindings.list"
+	IAMBindingsGet    Permission = "iam.bindings.get"
+	IAMBindingsUpdate Permission = "iam.bindings.update"
 )
 
 // permissions lists every supported permission, grouped as docs/security.md
@@ -150,10 +144,9 @@ var permissions = []Permission{
 	RunsList, RunsGet, RunsCreate, RunsUpdate,
 	IntentsProofGet, IntentsProofUpdate,
 	ProcessGet, ProcessUpdate,
-	IntentsCommentsGet, IntentsCommentsCreate, IntentsCommentsUpdate, IntentsCommentsDelete,
-	TopicsCommentsGet, TopicsCommentsCreate, TopicsCommentsUpdate, TopicsCommentsDelete,
+	IntentsCommentsList, IntentsCommentsCreate, IntentsCommentsUpdate, IntentsCommentsDelete,
+	TopicsCommentsList, TopicsCommentsCreate, TopicsCommentsUpdate, TopicsCommentsDelete,
 	TopicsList, TopicsGet, TopicsCreate, TopicsUpdate, TopicsDelete,
-	ObjectsMetadataGet,
 	ObjectsList, ObjectsGet, ObjectsCreate, ObjectsDelete,
 	WebhooksList, WebhooksGet, WebhooksCreate, WebhooksUpdate, WebhooksDelete, WebhooksTest,
 	WebhooksDeliveriesList, WebhooksDeliveriesRetry,
@@ -162,12 +155,10 @@ var permissions = []Permission{
 	IAMUsersList, IAMUsersGet, IAMUsersCreate, IAMUsersUpdate, IAMUsersResetPassword, IAMUsersDelete,
 	IAMUsersSessionsList, IAMUsersSessionsRevoke,
 	IAMServiceAccountsList, IAMServiceAccountsGet, IAMServiceAccountsCreate, IAMServiceAccountsUpdate, IAMServiceAccountsDelete,
-	IAMServiceAccountsKeysList, IAMServiceAccountsKeysGet, IAMServiceAccountsKeysCreate, IAMServiceAccountsKeysDelete,
+	IAMServiceAccountsKeysCreate, IAMServiceAccountsKeysDelete,
 	IAMRolesUpdate, IAMRolesDelete,
 	FederationsList, FederationsGet, FederationsCreate, FederationsUpdate, FederationsDelete,
-	IAMBindingsList, IAMBindingsReplaceAll,
-	IAMBindingsRolesGet, IAMBindingsRolesUpdate, IAMBindingsRolesDelete,
-	IAMBindingsPrincipalsGet, IAMBindingsPrincipalsUpdate, IAMBindingsPrincipalsDelete,
+	IAMBindingsList, IAMBindingsGet, IAMBindingsUpdate,
 }
 
 // Description explains the action granted by a permission.
@@ -204,7 +195,8 @@ var descriptions = map[Permission]string{
 	IAMRolesUpdate:          "Replace a custom role's permissions, or create one with allowMissing=true.",
 	IAMRolesDelete:          "Delete a custom role not referenced by an account or a binding.",
 	IAMUsersResetPassword:   "Reset a user's password without their current one, revoking every credential they hold.",
-	IAMBindingsReplaceAll:   "Replace every principal's roles at once.",
+	IAMBindingsGet:          "Read one role's principals or one principal's roles.",
+	IAMBindingsUpdate:       "Grant and revoke roles, for one principal, one role or every principal at once.",
 	SigningKeyRotate:        "Generate a new outgoing signing key and activate it immediately.",
 }
 

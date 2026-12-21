@@ -82,7 +82,7 @@ type conversationOutput struct {
 
 // mountDiscussion registers the conversations and the brainstorms.
 func (s *Server) mountDiscussion(group huma.API) {
-	mount(group, access.IntentsCommentsGet, huma.Operation{
+	mount(group, access.IntentsCommentsList, huma.Operation{
 		OperationID: "list-intent-comments", Method: http.MethodGet, Path: "/intents/{intent}/comments",
 		Summary: "Read an intent's conversation",
 	}, func(ctx context.Context, in *conversationInput) (*conversationOutput, error) {
@@ -92,7 +92,7 @@ func (s *Server) mountDiscussion(group huma.API) {
 		return s.conversation(ctx, discussion.Thread{About: discussion.OfIntent, ID: in.Intent}, in.Intent, in.Search, in.Direction, in.Cursor, in.Limit)
 	})
 
-	mount(group, access.TopicsCommentsGet, huma.Operation{
+	mount(group, access.TopicsCommentsList, huma.Operation{
 		OperationID: "list-topic-comments", Method: http.MethodGet, Path: "/topics/{topic}/comments",
 		Summary: "Read a brainstorm's conversation",
 	}, func(ctx context.Context, in *topicConversationInput) (*conversationOutput, error) {

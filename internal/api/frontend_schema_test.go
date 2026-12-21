@@ -38,7 +38,7 @@ func TestFrontendSchemaNamesEachOperationPermission(t *testing.T) {
 		"mark-notification-read":         "notifications.list",
 		"mark-all-notifications-read":    "notifications.list",
 		"mark-intent-notifications-read": "intents.notifications.list",
-		"mark-topic-comments-read":       "topics.comments.get",
+		"mark-topic-comments-read":       "topics.comments.list",
 		"me":                             "",
 	} {
 		if got, listed := found[operation]; !listed || got != want {

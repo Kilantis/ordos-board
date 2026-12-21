@@ -60,7 +60,7 @@ func (s *Server) mountObjects(group huma.API) {
 		return answer, nil
 	})
 
-	mount(group, access.ObjectsMetadataGet, huma.Operation{
+	mount(group, access.ObjectsGet, huma.Operation{
 		OperationID: "get-object-metadata", Method: http.MethodGet, Path: "/objects/{object}/metadata",
 		Summary: "Read a file's metadata",
 	}, func(ctx context.Context, in *objectInput) (*objectOutput, error) {

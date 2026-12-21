@@ -1,0 +1,95 @@
+//go:build integration
+
+package store_test
+
+import (
+	"database/sql"
+	"encoding/json"
+	"io/fs"
+	"testing"
+	"testing/fstest"
+
+	"code.kilantis.com/ordos-board/internal/access"
+	"code.kilantis.com/ordos-board/internal/access/store"
+	"code.kilantis.com/ordos-board/internal/db"
+)
+
+func TestMergedPermissionsMigration(t *testing.T) {
+	ctx := t.Context()
+	database, err := db.Memory(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { database.Close() })
+	name, schema, err := store.Schema()
+	if err != nil {
+		t.Fatal(err)
+	}
+	previous := fstest.MapFS{}
+	err = fs.WalkDir(schema, ".", func(path string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() || entry.Name() >= "0003-merge-permissions.sql" {
+			return err
+		}
+		data, err := fs.ReadFile(schema, path)
+		if err != nil {
+			return err
+		}
+		previous[path] = &fstest.MapFile{Data: data}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := database.Migrate(ctx, name, previous); err != nil {
+		t.Fatal(err)
+	}
+	err = database.Write(ctx, func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, `INSERT INTO auth_custom_roles(name,permissions,created,updated) VALUES
+			('commenter','["intents.comments.get","objects.metadata.get","objects.get","topics.comments.get","intents.comments.create"]','',''),
+			('assigner','["iam.bindings.principals.get","iam.bindings.roles.update","iam.bindings.replaceAll","iam.bindings.roles.get"]','',''),
+			('keys','["iam.serviceAccounts.keys.list","iam.serviceAccounts.keys.get","iam.serviceAccounts.keys.create"]','',''),
+			('opener','["intents.open","intents.close"]','','')`)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := database.Migrate(ctx, name, schema); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{
+		"commenter": `["intents.comments.list","objects.get","topics.comments.list","intents.comments.create"]`,
+		"assigner":  `["iam.bindings.get","iam.bindings.update"]`,
+		"keys":      `["iam.serviceAccounts.get","iam.serviceAccounts.keys.create"]`,
+		"opener":    `["intents.open","intents.close"]`,
+	}
+	err = database.Read(ctx, func(tx *sql.Tx) error {
+		rows, err := tx.QueryContext(ctx, `SELECT name,permissions FROM auth_custom_roles ORDER BY name`)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var role, permissions string
+			if err := rows.Scan(&role, &permissions); err != nil {
+				return err
+			}
+			if permissions != want[role] {
+				t.Errorf("%s permissions = %s, want %s", role, permissions, want[role])
+			}
+			var parsed []access.Permission
+			if err := json.Unmarshal([]byte(permissions), &parsed); err != nil {
+				return err
+			}
+			for _, permission := range parsed {
+				if !permission.Valid() {
+					t.Errorf("%s keeps unknown permission %s", role, permission)
+				}
+			}
+		}
+		return rows.Err()
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}

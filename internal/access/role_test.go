@@ -23,7 +23,7 @@ func TestReaderOnlyReads(t *testing.T) {
 		access.IntentsList, access.IntentsGet, access.IntentsDependenciesList,
 		access.RunsList, access.RunsGet, access.IntentsProofGet,
 		access.ProcessGet,
-		access.IntentsCommentsGet, access.TopicsList, access.ObjectsGet, access.ObjectsMetadataGet,
+		access.IntentsCommentsList, access.TopicsList, access.ObjectsGet,
 	} {
 		if !access.RoleReader.Holds(want) {
 			t.Errorf("reader is missing %s", want)
@@ -90,10 +90,10 @@ func TestIntegrationHoldsExactlyWhatOrdosReports(t *testing.T) {
 		access.RunsCreate, access.RunsUpdate,
 		access.IntentsProofGet, access.IntentsProofUpdate,
 		access.ProcessGet,
-		access.IntentsCommentsGet, access.IntentsCommentsCreate, access.IntentsCommentsUpdate, access.IntentsCommentsDelete,
+		access.IntentsCommentsList, access.IntentsCommentsCreate, access.IntentsCommentsUpdate, access.IntentsCommentsDelete,
 		access.TopicsList, access.TopicsGet, access.TopicsUpdate,
-		access.TopicsCommentsGet, access.TopicsCommentsCreate,
-		access.ObjectsGet, access.ObjectsMetadataGet,
+		access.TopicsCommentsList, access.TopicsCommentsCreate,
+		access.ObjectsGet,
 	}
 	got := access.RoleIntegration.Permissions()
 	slices.Sort(want)
@@ -138,15 +138,15 @@ func TestListingAndReadingDoNotChangeAnything(t *testing.T) {
 			access.IntentsNotificationsList, access.NotificationsList,
 			access.RunsList, access.RunsGet, access.IntentsProofGet,
 			access.ProcessGet,
-			access.IntentsCommentsGet, access.TopicsCommentsGet,
+			access.IntentsCommentsList, access.TopicsCommentsList,
 			access.TopicsList, access.TopicsGet, access.ObjectsList,
-			access.ObjectsGet, access.ObjectsMetadataGet, access.WebhooksList, access.WebhooksGet, access.SettingsGet,
+			access.ObjectsGet, access.WebhooksList, access.WebhooksGet, access.SettingsGet,
 			access.SigningKeyGet,
 			access.IAMUsersList, access.IAMUsersGet, access.IAMServiceAccountsList, access.IAMServiceAccountsGet,
-			access.IAMServiceAccountsKeysList, access.IAMServiceAccountsKeysGet, access.IAMUsersSessionsList,
+			access.IAMUsersSessionsList,
 			access.WebhooksDeliveriesList,
 			access.FederationsList, access.FederationsGet,
-			access.IAMBindingsList, access.IAMBindingsRolesGet, access.IAMBindingsPrincipalsGet:
+			access.IAMBindingsList, access.IAMBindingsGet:
 			want = false
 		}
 		if got := permission.Changes(); got != want {

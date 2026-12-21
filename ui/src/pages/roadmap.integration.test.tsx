@@ -256,7 +256,7 @@ test("a reader is not offered the intent it cannot write", async () => {
     "intents.list",
     "intents.get",
     "intent-order.read",
-    "intents.comments.get",
+    "intents.comments.list",
   );
   opened("/roadmap");
   await screen.findByText("The docker runner");

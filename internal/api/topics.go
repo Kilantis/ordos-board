@@ -52,7 +52,7 @@ type topicsOutput struct {
 
 // mountTopics registers the brainstorms.
 func (s *Server) mountTopics(group huma.API) {
-	mountReadMarker(s, group, access.TopicsCommentsGet, huma.Operation{
+	mountReadMarker(s, group, access.TopicsCommentsList, huma.Operation{
 		OperationID: "mark-topic-comments-read", Method: http.MethodPost, Path: "/topics/{topic}/comments:markRead",
 		Summary: "Mark the topic's current comments as read", DefaultStatus: http.StatusNoContent,
 	}, func(ctx context.Context, caller access.Caller, in *topicInput) (*struct{}, error) {

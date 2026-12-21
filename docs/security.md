@@ -196,9 +196,11 @@ builtin roles and returns 409 if the role is still assigned.
 A binding identifies its principal as an account ID for a user, `sa:<name>` for
 a service account, or `fed:<federation-id>:<attribute>:<value>` for a federated
 principal. URL-encode the complete string when using it as a path segment.
-`GET/PUT /iam/bindings` lists or replaces all assignments; replacement requires
-`iam.bindings.replaceAll`. Role and principal views support GET, PUT, PATCH and
-DELETE at `/iam/bindings/roles/{role}` and `/iam/bindings/principals/{principal}`.
+`GET/PUT /iam/bindings` lists or replaces all assignments. Role and principal
+views support GET, PUT, PATCH and DELETE at `/iam/bindings/roles/{role}` and
+`/iam/bindings/principals/{principal}`. `iam.bindings.list` reads every
+assignment, `iam.bindings.get` reads a role or principal view, and
+`iam.bindings.update` covers every change, including replacing all assignments.
 See [IAM bindings](api.md#iam-bindings) for replacement preconditions.
 `ordos-board iam-binding list|create|show|update|delete` uses the same principal strings.
 
