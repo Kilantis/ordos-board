@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, onTestFinished, test, vi } from "vitest";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { opened } from "../testing/render";
 import { respondOnce } from "../testing/server";
@@ -64,4 +64,34 @@ test("a refused password change keeps the drawer open with an error", async () =
     (dialog.getByLabelText("Current password") as HTMLInputElement).value,
     "the entered value is retained",
   ).toBe("wrong password");
+});
+
+test("the account menu shows and copies the board build for bug reports", async () => {
+  vi.stubEnv("PROD", true);
+  vi.stubEnv("VITE_BUILD_VERSION", "abc1234-dirty");
+  vi.stubEnv("VITE_BUILD_TIME", "2026-01-02T03:04:05.000Z");
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  const previous = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+  Object.defineProperty(navigator, "clipboard", {
+    configurable: true,
+    value: { writeText },
+  });
+  onTestFinished(() => {
+    vi.unstubAllEnvs();
+    if (previous) Object.defineProperty(navigator, "clipboard", previous);
+    else Reflect.deleteProperty(navigator, "clipboard");
+  });
+  opened("/");
+  fireEvent.click(await screen.findByRole("button", { name: /^Account menu/ }));
+  fireEvent.click(await screen.findByRole("menuitem", { name: "About ordos-board" }));
+  const dialog = within(await screen.findByRole("dialog", { name: "About ordos-board" }));
+  expect(dialog.getByText("abc1234-dirty")).toBeTruthy();
+  expect(dialog.getByText("2026-01-02 03:04:05.000 UTC")).toBeTruthy();
+  fireEvent.click(dialog.getByRole("button", { name: "Copy build information" }));
+  await dialog.findByText("Build information copied.");
+  expect(writeText).toHaveBeenCalledWith(
+    "ordos-board UI abc1234-dirty\nBuilt at 2026-01-02T03:04:05.000Z",
+  );
+  fireEvent.click(dialog.getByRole("button", { name: "Close" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 });

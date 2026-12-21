@@ -7,10 +7,12 @@ import { ApiFailure } from "../api/http";
 import { errorMessage } from "../api/errors";
 import { queryClient } from "./queries";
 import { useNavigate } from "@tanstack/react-router";
+import { AboutDialog } from "./about";
 import { Drawer } from "../parts/drawer";
 
 export function AccountMenu({ account }: { account?: string }) {
   const go = useNavigate();
+  const [aboutOpen, setAboutOpen] = useState(false);
   const [changing, setChanging] = useState(false);
   return (
     <>
@@ -22,6 +24,11 @@ export function AccountMenu({ account }: { account?: string }) {
             key: "password",
             label: "Change password",
             onSelect: () => setChanging(true),
+          },
+          {
+            key: "about",
+            label: "About ordos-board",
+            onSelect: () => setAboutOpen(true),
           },
           {
             key: "sign-out",
@@ -39,6 +46,7 @@ export function AccountMenu({ account }: { account?: string }) {
           },
         ]}
       />
+      {aboutOpen && <AboutDialog onClose={() => setAboutOpen(false)} />}
       {changing && <ChangePassword onClose={() => setChanging(false)} />}
     </>
   );
