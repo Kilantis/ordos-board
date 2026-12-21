@@ -68,6 +68,7 @@ export function Roadmap({ search }: { search: RoadmapSearch }) {
   const cache = useQueryClient();
   const can = useAllowed();
   const mayWrite = can("create-intent") === true;
+  const discussion = can("get-topic", "list-topic-comments") === true;
   const mayReorder = can("reorder-intent") === true;
   const set = (patch: Partial<RoadmapSearch>) =>
     void go({ search: { ...search, ...patch }, replace: true });
@@ -147,7 +148,7 @@ export function Roadmap({ search }: { search: RoadmapSearch }) {
   );
   return (
     <div
-      className={`page roadmap-layout${chat ? " with-chat" : ""}`}
+      className={`page roadmap-layout${discussion && chat ? " with-chat" : ""}`}
       data-page="roadmap"
     >
       <div className="roadmap-main">
@@ -395,7 +396,7 @@ export function Roadmap({ search }: { search: RoadmapSearch }) {
                     </Link>
                   </td>
                   <td className="roadmap-proof" data-present={i.proof}>
-                    {i.proof ? (
+                    {i.proof && can("get-intent", "get-intent-proof") ? (
                       <Link
                         to="/intents/$intent"
                         params={{ intent: i.intent }}
@@ -438,14 +439,16 @@ export function Roadmap({ search }: { search: RoadmapSearch }) {
           </p>
         )}
       </div>
-      <DiscussionPanel
-        id="roadmap-discussion"
-        className="roadmap-chat"
-        open={chat}
-        onToggle={() => setChat(!chat)}
-      >
-        <RoadmapConversation />
-      </DiscussionPanel>
+      {discussion && (
+        <DiscussionPanel
+          id="roadmap-discussion"
+          className="roadmap-chat"
+          open={chat}
+          onToggle={() => setChat(!chat)}
+        >
+          <RoadmapConversation />
+        </DiscussionPanel>
+      )}
     </div>
   );
 }

@@ -10,15 +10,18 @@ No version has been released yet.
 
 ### Added
 
-- The interface shows pages and actions from the API operations they call and
-  the permission the API contract gives each. A page declares on its route what
-  opening it requires: the navigation offers only pages that may open, and a
-  page opened by its address without that access shows a refusal.
+- The interface uses the API contract to show the pages and actions available
+  to the signed-in user. Opening a restricted page directly shows an access
+  denied message.
 - The contract names the permission of the read-marker routes
   (`POST .../notifications:markRead`, `POST /topics/{topic}/comments:markRead`).
 
 ### Changed
 
+- Review custom roles before upgrading. A role that could only revoke a
+  principal's assignments can now grant roles and replace all assignments
+  with `iam.bindings.update`, subject to the caller's grant limits. A role
+  with `objects.metadata.get` can now read file contents with `objects.get`.
 - Operations on the same data share one permission, and a GET on a collection
   uses `list`. Custom roles holding a merged or renamed permission hold the
   permission that now covers its routes:

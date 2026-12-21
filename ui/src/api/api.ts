@@ -350,15 +350,20 @@ function relatedOf(one: IntentBody): Dependency {
 /** Read one intent: its document, dependencies, proof, latest run and
  * conversation. `/intents/{id}` carries the intent, its proof and its
  * latest run together; dependencies and comments are their own resources. */
-export function intent(id: string): Promise<ApiResult<Intent>> {
+export function intent(
+  id: string,
+  include = { dependencies: true, comments: true },
+): Promise<ApiResult<Intent>> {
   return result(
     async () => {
       const [body, deps, thread] = await Promise.all([
         read<IntentBody>(`/intents/${encodeURIComponent(id)}`),
-        read<{ after: IntentBody[]; before: IntentBody[] }>(
-          `/intents/${encodeURIComponent(id)}/dependencies`,
-        ),
-        comments({ about: "intents", id }),
+        include.dependencies
+          ? read<{ after: IntentBody[]; before: IntentBody[] }>(
+              `/intents/${encodeURIComponent(id)}/dependencies`,
+            )
+          : undefined,
+        include.comments ? comments({ about: "intents", id }) : undefined,
       ]);
       return {
         updatedAt: body.updatedAt,
@@ -380,12 +385,12 @@ export function intent(id: string): Promise<ApiResult<Intent>> {
         writtenBy: body.writtenBy ?? "",
         published: body.published ?? "",
         document: body.document ?? [],
-        dependencies: deps.after.map(relatedOf),
-        dependents: deps.before.map(relatedOf),
-        conversation: thread.items,
-        previousComments: thread.next,
+        dependencies: deps?.after.map(relatedOf) ?? [],
+        dependents: deps?.before.map(relatedOf) ?? [],
+        conversation: thread?.items ?? [],
+        previousComments: thread?.next,
         comments: body.comments,
-        unread: thread.unread,
+        unread: thread?.unread ?? 0,
         proof: Boolean(body.proof),
         recording: body.proof?.id,
       };

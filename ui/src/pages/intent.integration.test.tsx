@@ -61,7 +61,12 @@ test("marking all comments read clears pending flags without replying", async ()
 test("status changes offer every configured state", async () => {
   // Exercise the transition control with a restricted permission set.
   start();
-  allows("intents.get", "intents.transition", "intents.comments.list");
+  allows(
+    "intents.get",
+    "intents.transition",
+    "process.get",
+    "intents.comments.list",
+  );
   opened("/intents/ORD-44");
   const select = (await screen.findByRole("combobox", {
     name: "Change status",
@@ -330,7 +335,6 @@ test("without route permission no comment can be edited", async () => {
   allows(
     "intents.get",
     "intents.list",
-    "intents.comments.list",
     "intents.comments.list",
     "intents.notifications.list",
     "intents.proof.get",

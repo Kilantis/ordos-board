@@ -147,7 +147,7 @@ const intents = createRoute({
     return { query, pending };
   },
   staticData: {
-    access: "list-intents",
+    access: { allOf: ["list-intents", "get-process"] },
     heading: () => "intents",
   } satisfies RouteMetadata & RouteAccess,
 });

@@ -1,10 +1,12 @@
+import { useAllowed } from "./shell/permissions";
 import { processDefinition } from "./api/api";
 import type { ProcessDefinition, IntentState, ProcessState } from "./api/api";
 import { useApiQuery } from "./shell/queries";
 
 export function useProcessDefinition(): ProcessDefinition | undefined {
-  const query = useApiQuery(["process"], processDefinition);
-  return query.data?.ok ? query.data.value : undefined;
+  const allowed = useAllowed()("get-process") === true;
+  const query = useApiQuery(["process"], processDefinition, allowed);
+  return allowed && query.data?.ok ? query.data.value : undefined;
 }
 
 /** Every configured state, in the order the process declares them. */

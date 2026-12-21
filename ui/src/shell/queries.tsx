@@ -17,9 +17,11 @@ export const queryClient = new QueryClient({
 export function useApiQuery<T>(
   queryKey: readonly unknown[],
   queryFn: () => Promise<ApiResult<T>>,
+  enabled = true,
 ) {
   return useQuery({
     queryKey,
+    enabled,
     queryFn: async (): Promise<ApiResult<T>> => {
       try {
         return await queryFn();
