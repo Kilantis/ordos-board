@@ -11,7 +11,7 @@ afterEach(() => {
 });
 test("readers explicitly acknowledge a brainstorm without posting a reply", async () => {
   start();
-  allows("topics.list", "topics.get", "topics.comments.get");
+  allows("topics.list", "topics.get", "topics.comments.list");
   opened("/brainstorming/project-direction");
   const mark = await screen.findByRole("button", { name: "Mark all read" });
   expect((await topic("project-direction")).unread).toBeGreaterThan(0);
@@ -131,7 +131,7 @@ test("brainstorm pagination requests one filtered page at a time", async () => {
 
 test("readers are not offered brainstorm creation, archive or delete controls", async () => {
   start();
-  allows("topics.list", "topics.get", "topics.comments.get");
+  allows("topics.list", "topics.get", "topics.comments.list");
   opened("/brainstorming/project-direction");
   await screen.findByRole("heading", {
     name: "What should ordos-board help us decide?",

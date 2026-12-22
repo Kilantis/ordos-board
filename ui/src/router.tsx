@@ -65,6 +65,7 @@ import { Note } from "./parts/note";
 import type { RouteMetadata } from "./shell/heading";
 import { useHeading } from "./shell/heading";
 import { Shell } from "./shell/shell";
+import type { RouteAccess } from "./shell/permissions";
 
 const root = createRootRoute({
   component: PageTitle,
@@ -119,7 +120,10 @@ const overviewPage = createRoute({
   getParentRoute: () => framed,
   path: "/",
   component: Overview,
-  staticData: { heading: () => "overview" } satisfies RouteMetadata,
+  staticData: {
+    access: "list-intents",
+    heading: () => "overview",
+  } satisfies RouteMetadata & RouteAccess,
 });
 
 const roadmap = createRoute({
@@ -128,7 +132,10 @@ const roadmap = createRoute({
   component: () => <Roadmap search={roadmap.useSearch()} />,
   validateSearch: (search: Record<string, unknown> & SearchSchemaInput) =>
     parseRoadmapSearch(search),
-  staticData: { heading: () => "roadmap" } satisfies RouteMetadata,
+  staticData: {
+    access: "list-intents",
+    heading: () => "roadmap",
+  } satisfies RouteMetadata & RouteAccess,
 });
 
 const intents = createRoute({
@@ -139,7 +146,10 @@ const intents = createRoute({
     const { query, pending } = parseRoadmapSearch(search);
     return { query, pending };
   },
-  staticData: { heading: () => "intents" } satisfies RouteMetadata,
+  staticData: {
+    access: { allOf: ["list-intents", "get-process"] },
+    heading: () => "intents",
+  } satisfies RouteMetadata & RouteAccess,
 });
 // The accounts screen became the IAM pages; its old address still leads there.
 const accounts = createRoute({
@@ -164,7 +174,10 @@ const iamUsers = createRoute({
       <Users />
     </Suspense>
   ),
-  staticData: { heading: () => "users" } satisfies RouteMetadata,
+  staticData: {
+    access: "list-users",
+    heading: () => "users",
+  } satisfies RouteMetadata & RouteAccess,
 });
 const iamServiceAccounts = createRoute({
   getParentRoute: () => framed,
@@ -174,7 +187,10 @@ const iamServiceAccounts = createRoute({
       <ServiceAccounts />
     </Suspense>
   ),
-  staticData: { heading: () => "service accounts" } satisfies RouteMetadata,
+  staticData: {
+    access: "list-service-accounts",
+    heading: () => "service accounts",
+  } satisfies RouteMetadata & RouteAccess,
 });
 const iamFederations = createRoute({
   getParentRoute: () => framed,
@@ -184,7 +200,10 @@ const iamFederations = createRoute({
       <Federations />
     </Suspense>
   ),
-  staticData: { heading: () => "identity federations" } satisfies RouteMetadata,
+  staticData: {
+    access: "list-federations",
+    heading: () => "identity federations",
+  } satisfies RouteMetadata & RouteAccess,
 });
 const iamAssignments = createRoute({
   getParentRoute: () => framed,
@@ -194,7 +213,10 @@ const iamAssignments = createRoute({
       <Assignments />
     </Suspense>
   ),
-  staticData: { heading: () => "assignments" } satisfies RouteMetadata,
+  staticData: {
+    access: "list-iam-bindings",
+    heading: () => "assignments",
+  } satisfies RouteMetadata & RouteAccess,
 });
 const iamRoles = createRoute({
   getParentRoute: () => framed,
@@ -204,18 +226,27 @@ const iamRoles = createRoute({
       <Roles />
     </Suspense>
   ),
-  staticData: { heading: () => "roles" } satisfies RouteMetadata,
+  staticData: {
+    access: "list-roles",
+    heading: () => "roles",
+  } satisfies RouteMetadata & RouteAccess,
 });
 const brainstorming = createRoute({
   getParentRoute: () => framed,
   path: "/brainstorming",
-  staticData: { heading: () => "brainstorming" },
+  staticData: {
+    access: "list-topics",
+    heading: () => "brainstorming",
+  } satisfies RouteMetadata & RouteAccess,
   component: () => <Topics />,
 });
 const brainstorm = createRoute({
   getParentRoute: () => framed,
   path: "/brainstorming/$topic",
-  staticData: { heading: () => "brainstorming" },
+  staticData: {
+    access: "get-topic",
+    heading: () => "brainstorming",
+  } satisfies RouteMetadata & RouteAccess,
   component: () => <Topics named={brainstorm.useParams().topic} />,
 });
 
@@ -234,7 +265,10 @@ const oneIntent = createRoute({
       <OneIntent key={intent} named={intent} tab={oneIntent.useSearch().tab} />
     );
   },
-  staticData: { heading: (named) => named.intent } satisfies RouteMetadata,
+  staticData: {
+    access: "get-intent",
+    heading: (named) => named.intent,
+  } satisfies RouteMetadata & RouteAccess,
 });
 
 const proofs = createRoute({
@@ -271,7 +305,10 @@ const settings = createRoute({
       <Settings />
     </Suspense>
   ),
-  staticData: { heading: () => "settings" } satisfies RouteMetadata,
+  staticData: {
+    access: "get-settings",
+    heading: () => "settings",
+  } satisfies RouteMetadata & RouteAccess,
 });
 
 const processEditor = createRoute({
@@ -282,7 +319,10 @@ const processEditor = createRoute({
       <ProcessEditor />
     </Suspense>
   ),
-  staticData: { heading: () => "process states" } satisfies RouteMetadata,
+  staticData: {
+    access: "get-process",
+    heading: () => "process states",
+  } satisfies RouteMetadata & RouteAccess,
 });
 
 const webhooksEditor = createRoute({
@@ -293,7 +333,10 @@ const webhooksEditor = createRoute({
       <Webhooks />
     </Suspense>
   ),
-  staticData: { heading: () => "webhooks" } satisfies RouteMetadata,
+  staticData: {
+    access: "list-webhooks",
+    heading: () => "webhooks",
+  } satisfies RouteMetadata & RouteAccess,
 });
 
 const webhookDeliveries = createRoute({
@@ -304,7 +347,10 @@ const webhookDeliveries = createRoute({
       <WebhookDeliveries />
     </Suspense>
   ),
-  staticData: { heading: () => "webhook deliveries" } satisfies RouteMetadata,
+  staticData: {
+    access: "list-webhook-deliveries",
+    heading: () => "webhook deliveries",
+  } satisfies RouteMetadata & RouteAccess,
 });
 
 const signingKeyPage = createRoute({
@@ -315,7 +361,10 @@ const signingKeyPage = createRoute({
       <SigningKey />
     </Suspense>
   ),
-  staticData: { heading: () => "signing key" } satisfies RouteMetadata,
+  staticData: {
+    access: "get-signing-key",
+    heading: () => "signing key",
+  } satisfies RouteMetadata & RouteAccess,
 });
 
 const overview = createRoute({
@@ -330,14 +379,20 @@ const activity = createRoute({
   getParentRoute: () => framed,
   path: "/activity",
   component: () => <Explore page="activity" />,
-  staticData: { heading: () => "activity" } satisfies RouteMetadata,
+  staticData: {
+    access: "list-notifications",
+    heading: () => "activity",
+  } satisfies RouteMetadata & RouteAccess,
 });
 
 const runs = createRoute({
   getParentRoute: () => framed,
   path: "/runs",
   component: () => <Explore page="runs" />,
-  staticData: { heading: () => "runs" } satisfies RouteMetadata,
+  staticData: {
+    access: "list-runs",
+    heading: () => "runs",
+  } satisfies RouteMetadata & RouteAccess,
 });
 
 const dependencies = createRoute({
@@ -353,13 +408,19 @@ const topics = createRoute({
   getParentRoute: () => framed,
   path: "/topics",
   component: () => <Topics />,
-  staticData: { heading: () => "topics" } satisfies RouteMetadata,
+  staticData: {
+    access: "list-topics",
+    heading: () => "topics",
+  } satisfies RouteMetadata & RouteAccess,
 });
 const topic = createRoute({
   getParentRoute: () => framed,
   path: "/topics/$topic",
   component: () => <Topics named={topic.useParams().topic} />,
-  staticData: { heading: () => "topic discussion" } satisfies RouteMetadata,
+  staticData: {
+    access: "get-topic",
+    heading: () => "topic discussion",
+  } satisfies RouteMetadata & RouteAccess,
 });
 
 const execution = createRoute({
@@ -373,8 +434,9 @@ const execution = createRoute({
     />
   ),
   staticData: {
+    access: "get-intent",
     heading: (named) => `${named.intent} · execution`,
-  } satisfies RouteMetadata,
+  } satisfies RouteMetadata & RouteAccess,
 });
 
 // Show the unmatched address.

@@ -250,7 +250,7 @@ func (s *Server) mountIdentities(group huma.API) {
 // revoked, never updated: replacing a key's material in place would be a
 // silent change of credential.
 func (s *Server) mountKeys(group huma.API) {
-	mount(group, access.IAMServiceAccountsKeysList, huma.Operation{
+	mount(group, access.IAMServiceAccountsGet, huma.Operation{
 		OperationID: "list-service-account-keys", Method: http.MethodGet,
 		Path: "/iam/serviceAccounts/{account}/keys", Summary: "List a service account's public keys",
 	}, func(ctx context.Context, in *keysInput) (*keysOutput, error) {
@@ -266,7 +266,7 @@ func (s *Server) mountKeys(group huma.API) {
 		return answer, nil
 	})
 
-	mount(group, access.IAMServiceAccountsKeysGet, huma.Operation{
+	mount(group, access.IAMServiceAccountsGet, huma.Operation{
 		OperationID: "get-service-account-key", Method: http.MethodGet,
 		Path: "/iam/serviceAccounts/{account}/keys/{key}", Summary: "Read one public key",
 	}, func(ctx context.Context, in *keyInput) (*keyOutput, error) {

@@ -61,7 +61,12 @@ test("marking all comments read clears pending flags without replying", async ()
 test("status changes offer every configured state", async () => {
   // Exercise the transition control with a restricted permission set.
   start();
-  allows("intents.get", "intents.transition", "intents.comments.get");
+  allows(
+    "intents.get",
+    "intents.transition",
+    "process.get",
+    "intents.comments.list",
+  );
   opened("/intents/ORD-44");
   const select = (await screen.findByRole("combobox", {
     name: "Change status",
@@ -267,7 +272,7 @@ test("an intent can be closed and reopened without losing its content", async ()
     "intents.get",
     "intents.close",
     "intents.open",
-    "intents.comments.get",
+    "intents.comments.list",
   );
   opened("/intents/ORD-44");
   await screen.findByRole("heading", { name: "The hooks face" });
@@ -289,7 +294,7 @@ test("an intent can be closed and reopened without losing its content", async ()
 
 test("a reader is offered no way to rewrite or close", async () => {
   start();
-  allows("intents.list", "intents.get", "intents.comments.get");
+  allows("intents.list", "intents.get", "intents.comments.list");
   opened("/intents/ORD-44");
   await screen.findByRole("heading", { name: "The hooks face" });
   expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
@@ -330,8 +335,7 @@ test("without route permission no comment can be edited", async () => {
   allows(
     "intents.get",
     "intents.list",
-    "intents.comments.get",
-    "intents.comments.get",
+    "intents.comments.list",
     "intents.notifications.list",
     "intents.proof.get",
   );
@@ -414,7 +418,7 @@ test("closed intent keeps comments but hides editing and requires reopening perm
     "intents.update",
     "intents.update",
     "intents.comments.create",
-    "intents.comments.get",
+    "intents.comments.list",
   );
   opened("/intents/ORD-44");
   await screen.findByText("Closed intent. Reopen it before editing.");
@@ -427,7 +431,7 @@ test("closed intent keeps comments but hides editing and requires reopening perm
 test("reopening a closed intent uses the explicit endpoint and reports refusal", async () => {
   start();
   respondOnce("GET", "/intents/ORD-44", 200, closedIntentBody());
-  allows("intents.get", "intents.open", "intents.comments.get");
+  allows("intents.get", "intents.open", "intents.comments.list");
   opened("/intents/ORD-44");
   const reopen = await screen.findByRole("button", { name: "Reopen" });
   respondOnce("POST", "/intents/ORD-44:open", 409, {
@@ -456,7 +460,7 @@ test("a failed dependency read preserves input and enables retry", async () => {
 
 test("read markers require the notification-list permission", async () => {
   start();
-  allows("intents.get", "intents.dependencies.list", "intents.comments.get");
+  allows("intents.get", "intents.dependencies.list", "intents.comments.list");
   opened("/intents/ORD-43");
   const button = await screen.findByRole("button", { name: "Mark all read" }) as HTMLButtonElement;
   expect(button.disabled).toBe(true);

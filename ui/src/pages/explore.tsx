@@ -7,14 +7,10 @@ import { PageFrame } from "../parts/page-frame";
 import { useState } from "react";
 import type { ReactElement, ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import {
-  activity,
-  runs,
-  intent,
-  processDefinition as readProcessDefinition,
-} from "../api/api";
+import { activity, runs, intent } from "../api/api";
 import type { Intent, RunSummary } from "../api/api";
 import { errorMessage } from "../api/errors";
+import { useAllowed } from "../shell/permissions";
 import { useProcessDefinition } from "../process";
 import { formatDuration, formatTime } from "../format";
 import { Note } from "../parts/note";
@@ -39,7 +35,9 @@ function Browse({ view }: { view: ExplorePage }): ReactElement {
 }
 
 function ExecutionPage({ named }: { named: string }) {
-  const answer = useApiQuery(["intent", named], () => intent(named));
+  const answer = useApiQuery(["intent", named, false, false], () =>
+    intent(named, { dependencies: false, comments: false }),
+  );
   return (
     <PageFrame page="explore" view="runs">
       {!answer.data && <Note>Reading execution.</Note>}
@@ -124,10 +122,6 @@ function RunsBrowse(): ReactElement {
   const pagination = usePageCursor({ size, search });
   const query = { cursor: pagination.cursor, size, search };
   const answer = useApiQuery(["runs", query], () => runs(query));
-  const processDefinitionAnswer = useApiQuery(
-    ["process"],
-    readProcessDefinition,
-  );
   const processDefinition = useProcessDefinition();
   const page = answer.data?.ok ? answer.data.value : undefined;
   const rows = page?.items ?? [];
@@ -137,9 +131,6 @@ function RunsBrowse(): ReactElement {
     <PageFrame page="explore" view="runs">
       {answer.data && !answer.data.ok && (
         <Note error>{errorMessage(answer.data.error)}</Note>
-      )}
-      {processDefinitionAnswer.data && !processDefinitionAnswer.data.ok && (
-        <Note error>{errorMessage(processDefinitionAnswer.data.error)}</Note>
       )}
       <div className="explore-toolbar">
         <FilterTags
@@ -220,6 +211,7 @@ function RunRow({
 }
 
 function Execution({ one }: { one: Intent }): ReactElement {
+  const can = useAllowed();
   const processDefinition = useProcessDefinition();
   return (
     <>
@@ -303,7 +295,7 @@ function Execution({ one }: { one: Intent }): ReactElement {
             >
               Open intent and conversation →
             </Link>
-            {one.proof && (
+            {one.proof && can("get-intent-proof") && (
               <p>
                 <Link
                   className="text-link"

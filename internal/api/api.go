@@ -118,31 +118,7 @@ func New(options Options) (*Server, error) {
 			fmt.Sprintf("the route %s does not accept %s", truncateDiagnostic(r.URL.Path), r.Method)))
 	})
 
-	config := huma.DefaultConfig("ordos-board", Version)
-	config.Components.SecuritySchemes = map[string]*huma.SecurityScheme{
-		"accessToken": {
-			Type: "http", Scheme: "bearer",
-			Description: "A service account's short-lived access token, obtained by exchanging a signed assertion at /auth/token.",
-		},
-		"session": {
-			Type: "apiKey", In: "cookie", Name: sessionCookie,
-			Description: "A person's host-only, Secure, HttpOnly session cookie.",
-		},
-		"csrf": {
-			Type: "apiKey", In: "header", Name: csrfHeader,
-			Description: "The token issued with the session. A session change also has to come from the interface's own origin.",
-		},
-	}
-	// OpenAPI and schema documents are not served over HTTP.
-	config.OpenAPIPath = ""
-	config.SchemasPath = ""
-	config.DocsPath = ""
-	// Huma's $schema injection would put a field in every body that the
-	// declared types do not have.
-	config.CreateHooks = nil
-	// An unknown filter is a request for something other than what would be
-	// answered, so it is refused rather than quietly ignored.
-	config.RejectUnknownQueryParameters = true
+	config := apiConfig()
 
 	server := &Server{
 		router: router, api: humachi.New(router, config), options: options,
@@ -181,6 +157,37 @@ func (o Options) usable() error {
 		}
 	}
 	return nil
+}
+
+// apiConfig describes the API the board serves: its security schemes, and no
+// schema documents served over HTTP.
+func apiConfig() huma.Config {
+	config := huma.DefaultConfig("ordos-board", Version)
+	config.Components.SecuritySchemes = map[string]*huma.SecurityScheme{
+		"accessToken": {
+			Type: "http", Scheme: "bearer",
+			Description: "A service account's short-lived access token, obtained by exchanging a signed assertion at /auth/token.",
+		},
+		"session": {
+			Type: "apiKey", In: "cookie", Name: sessionCookie,
+			Description: "A person's host-only, Secure, HttpOnly session cookie.",
+		},
+		"csrf": {
+			Type: "apiKey", In: "header", Name: csrfHeader,
+			Description: "The token issued with the session. A session change also has to come from the interface's own origin.",
+		},
+	}
+	// OpenAPI and schema documents are not served over HTTP.
+	config.OpenAPIPath = ""
+	config.SchemasPath = ""
+	config.DocsPath = ""
+	// Huma's $schema injection would put a field in every body that the
+	// declared types do not have.
+	config.CreateHooks = nil
+	// An unknown filter is a request for something other than what would be
+	// answered, so it is refused rather than quietly ignored.
+	config.RejectUnknownQueryParameters = true
+	return config
 }
 
 // mount registers the public and authenticated API routes.
@@ -228,9 +235,31 @@ func mount[I, O any](to huma.API, want access.Permission, operation huma.Operati
 	}
 	// The contract says what each operation requires, which is how the
 	// authority is reviewed without reading the server.
-	operation.Extensions["x-ordos-board-permission"] = want
+	operation.Extensions[permissionExtension] = want
 	operation.Errors = append(operation.Errors, errorStatuses...)
 	huma.Register(to, operation, handle)
+}
+
+// permissionExtension names, in the contract, the permission an operation
+// requires; the interface decides what it shows from it.
+const permissionExtension = "x-ordos-board-permission"
+
+// mountReadMarker registers a change to the caller's own read markers. Its
+// permission is a reading one, which alone would skip the session origin
+// check, so the route is mounted as a change without a route permission and
+// checks the permission itself; the contract still names it.
+func mountReadMarker[I, O any](s *Server, to huma.API, want access.Permission, operation huma.Operation, handle func(context.Context, access.Caller, *I) (*O, error)) {
+	if operation.Extensions == nil {
+		operation.Extensions = map[string]any{}
+	}
+	operation.Extensions[permissionExtension] = want
+	mountAuthenticated(to, operation, func(ctx context.Context, in *I) (*O, error) {
+		caller, err := s.requirePermissions(ctx, want)
+		if err != nil {
+			return nil, err
+		}
+		return handle(ctx, caller, in)
+	})
 }
 
 // mountAuthenticated registers a route that requires authentication without a route permission.

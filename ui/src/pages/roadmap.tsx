@@ -13,7 +13,8 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { createIntent, roadmap, reorder } from "../api/api";
 import { PageActions } from "../shell/page-actions";
 import { useQueryClient } from "@tanstack/react-query";
-import { useApiQuery, useMay } from "../shell/queries";
+import { useApiQuery } from "../shell/queries";
+import { useAllowed } from "../shell/permissions";
 import { allStates, useProcessDefinition } from "../process";
 import { usePageCursor } from "../parts/pagination";
 import { Pager } from "../parts/pager";
@@ -65,8 +66,10 @@ export function Roadmap({ search }: { search: RoadmapSearch }) {
   const [title, setTitle] = useState("");
   const [want, setWant] = useState("");
   const cache = useQueryClient();
-  const mayWrite = useMay("intents.create");
-  const mayReorder = useMay("intents.reorder");
+  const can = useAllowed();
+  const mayWrite = can("create-intent") === true;
+  const discussion = can("get-topic", "list-topic-comments") === true;
+  const mayReorder = can("reorder-intent") === true;
   const set = (patch: Partial<RoadmapSearch>) =>
     void go({ search: { ...search, ...patch }, replace: true });
   const stateOptions = allStates(processDefinition).map((s) => ({
@@ -145,7 +148,7 @@ export function Roadmap({ search }: { search: RoadmapSearch }) {
   );
   return (
     <div
-      className={`page roadmap-layout${chat ? " with-chat" : ""}`}
+      className={`page roadmap-layout${discussion && chat ? " with-chat" : ""}`}
       data-page="roadmap"
     >
       <div className="roadmap-main">
@@ -393,7 +396,7 @@ export function Roadmap({ search }: { search: RoadmapSearch }) {
                     </Link>
                   </td>
                   <td className="roadmap-proof" data-present={i.proof}>
-                    {i.proof ? (
+                    {i.proof && can("get-intent", "get-intent-proof") ? (
                       <Link
                         to="/intents/$intent"
                         params={{ intent: i.intent }}
@@ -436,14 +439,16 @@ export function Roadmap({ search }: { search: RoadmapSearch }) {
           </p>
         )}
       </div>
-      <DiscussionPanel
-        id="roadmap-discussion"
-        className="roadmap-chat"
-        open={chat}
-        onToggle={() => setChat(!chat)}
-      >
-        <RoadmapConversation />
-      </DiscussionPanel>
+      {discussion && (
+        <DiscussionPanel
+          id="roadmap-discussion"
+          className="roadmap-chat"
+          open={chat}
+          onToggle={() => setChat(!chat)}
+        >
+          <RoadmapConversation />
+        </DiscussionPanel>
+      )}
     </div>
   );
 }

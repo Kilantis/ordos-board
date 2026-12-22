@@ -1,6 +1,6 @@
 import { Button } from "@kilantis/sienna/components/Button";
 import { useState } from "react";
-import { useMay } from "../shell/queries";
+import { useAllowed } from "../shell/permissions";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { signingKey, rotateSigningKey } from "../api/configuration";
 import { PageFrame } from "../parts/page-frame";
@@ -10,8 +10,9 @@ import "./settings-editor.css";
 
 export function SigningKey() {
   const cache = useQueryClient();
-  const mayRead = useMay("signingKey.get");
-  const mayRotate = useMay("signingKey.rotate");
+  const can = useAllowed();
+  const mayRead = can("get-signing-key") === true;
+  const mayRotate = can("rotate-signing-key") === true;
   const q = useQuery({
     queryKey: ["signing-key"],
     queryFn: signingKey,

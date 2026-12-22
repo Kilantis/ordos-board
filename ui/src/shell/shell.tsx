@@ -8,6 +8,7 @@ import { useLocation, useNavigate } from "@tanstack/react-router";
 import { renewSession, session } from "../api/api";
 import { signInPath } from "../pages/sign-in";
 import { Navigation } from "./navigation";
+import { PageAccess } from "./page-access";
 import { useApiQuery } from "./queries";
 import { useQueryClient } from "@tanstack/react-query";
 import { Breadcrumbs, PageTrailProvider } from "./breadcrumbs";
@@ -94,7 +95,7 @@ export function Shell({ children }: { children?: ReactNode }): ReactElement {
             }
             version={import.meta.env.VITE_BUILD_VERSION ?? "dev"}
           >
-            {children}
+            <PageAccess>{children}</PageAccess>
           </AppShell>
         </PageActionsTarget.Provider>
       </CursorPositions.Provider>

@@ -51,10 +51,10 @@ var reading = []Permission{
 	RunsList, RunsGet,
 	IntentsProofGet,
 	ProcessGet,
-	IntentsCommentsGet,
+	IntentsCommentsList,
 	TopicsList, TopicsGet,
-	TopicsCommentsGet,
-	ObjectsList, ObjectsGet, ObjectsMetadataGet,
+	TopicsCommentsList,
+	ObjectsList, ObjectsGet,
 }
 
 // editing is what an editor adds to reading: moving work and discussing it.
@@ -79,11 +79,11 @@ var integrating = []Permission{
 	IntentsNotificationsList, NotificationsList,
 	RunsCreate, RunsUpdate,
 	IntentsProofGet, IntentsProofUpdate,
-	IntentsCommentsGet, IntentsCommentsCreate, IntentsCommentsUpdate, IntentsCommentsDelete,
+	IntentsCommentsList, IntentsCommentsCreate, IntentsCommentsUpdate, IntentsCommentsDelete,
 	TopicsList, TopicsGet, TopicsUpdate,
-	TopicsCommentsGet, TopicsCommentsCreate,
+	TopicsCommentsList, TopicsCommentsCreate,
 	ProcessGet,
-	ObjectsGet, ObjectsMetadataGet,
+	ObjectsGet,
 }
 
 // rolePermissions keeps each grant in one place. Reader and editor nest;

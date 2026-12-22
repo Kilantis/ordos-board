@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import { screen, within } from "@testing-library/react";
 import { opened } from "../testing/render";
+import { allows, start, stop } from "../testing/server";
 
 test("overview lists what is waiting on the reader as a flat list", async () => {
   opened("/");
@@ -52,4 +53,14 @@ test("the former overview opens the shared home with server-provided ordering", 
     screen.queryByRole("combobox", { name: "Sort within groups" }),
   ).toBeNull();
   expect(screen.queryByRole("link", { name: "To answer" })).toBeNull();
+});
+
+test("overview leaves out unread activity when notifications may not be read", async () => {
+  start();
+  allows("intents.list");
+  opened("/");
+  await screen.findByText("Recently updated intents");
+  expect(screen.queryByText("Unread activity")).toBeNull();
+  expect(screen.queryByText("No unread notifications.")).toBeNull();
+  stop();
 });

@@ -6,7 +6,7 @@ import { Button } from "@kilantis/sienna/components/Button";
 import { useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useMay } from "../shell/queries";
+import { useAllowed } from "../shell/permissions";
 import { Drawer } from "../parts/drawer";
 import { FilterTags } from "../parts/filter-tags";
 import type { FilterFieldOption, FilterTag } from "../parts/filter-tags";
@@ -60,12 +60,14 @@ export function Assignments() {
   const [role, setRole] = useState("");
   const [size, setSize] = useState(20);
   const page = usePageCursor({ principal, role, size });
-  const mayList = useMay("iam.bindings.list");
-  const mayCreate = useMay("iam.bindings.principals.update");
-  const mayUpdate = useMay("iam.bindings.principals.update");
-  const mayDelete = useMay("iam.bindings.principals.delete");
+  const can = useAllowed();
+  const mayList = can("list-iam-bindings") === true;
+  const mayCreate =
+    can("patch-principal-roles", "set-principal-roles") === true;
+  const mayUpdate = can("patch-principal-roles") === true;
+  const mayDelete = can("delete-principal-bindings") === true;
   const catalog = useRoleCatalog();
-  const mayReadFederations = useMay("federations.list");
+  const mayReadFederations = can("list-federations") === true;
   const federationList = useQuery({
     queryKey: ["federations", "all"],
     queryFn: () => federations(),
@@ -365,7 +367,8 @@ function AddBinding({
   add: (principal: string, roles: BoardRole[]) => void;
 }) {
   const frame = useRef<HTMLDialogElement>(null);
-  const mayReadFederations = useMay("federations.list");
+  const can = useAllowed();
+  const mayReadFederations = can("list-federations") === true;
   const federationList = useQuery({
     enabled: mayReadFederations,
     queryKey: ["federations"],

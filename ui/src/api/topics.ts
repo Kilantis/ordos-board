@@ -40,16 +40,21 @@ interface TopicBody {
   updatedAt: string;
 }
 
-async function topicOf(body: TopicBody): Promise<Topic> {
-  const page = await comments({ about: "topics", id: body.id });
+async function topicOf(body: TopicBody, withComments = true): Promise<Topic> {
+  const page = withComments
+    ? await comments({ about: "topics", id: body.id })
+    : undefined;
   return {
     id: body.id,
     title: body.title,
     archived: body.archived,
     updated: body.updatedAt,
     unread: body.unread,
-    messages: page.items.map((message) => ({ ...message, body: message.text })),
-    previousComments: page.next,
+    messages: (page?.items ?? []).map((message) => ({
+      ...message,
+      body: message.text,
+    })),
+    previousComments: page?.next,
   };
 }
 
@@ -93,8 +98,11 @@ export async function topics(
 }
 
 /** Read one brainstorm. */
-export async function topic(id: string): Promise<Topic> {
-  return topicOf(await read<TopicBody>(`/topics/${encodeURIComponent(id)}`));
+export async function topic(id: string, withComments = true): Promise<Topic> {
+  return topicOf(
+    await read<TopicBody>(`/topics/${encodeURIComponent(id)}`),
+    withComments,
+  );
 }
 
 /** Rename, archive or reopen a brainstorm. */
@@ -141,11 +149,15 @@ export async function deleteBrainstorm(named: string): Promise<void> {
 }
 
 /** Find the roadmap discussion by ID, creating it if absent. */
-export async function roadmapTopic(): Promise<Topic> {
+export async function roadmapTopic(mayCreate = true): Promise<Topic> {
   try {
     return await topic(roadmapTopicID);
   } catch (thrown) {
-    if (!(thrown instanceof ApiFailure) || thrown.code !== "NOT_FOUND")
+    if (
+      !mayCreate ||
+      !(thrown instanceof ApiFailure) ||
+      thrown.code !== "NOT_FOUND"
+    )
       throw thrown;
   }
   return topicOf(

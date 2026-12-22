@@ -7,7 +7,7 @@ import { Button } from "@kilantis/sienna/components/Button";
 import { useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMay } from "../shell/queries";
+import { useAllowed } from "../shell/permissions";
 import { Drawer } from "../parts/drawer";
 import { FilterTags } from "../parts/filter-tags";
 import type { FilterFieldOption, FilterTag } from "../parts/filter-tags";
@@ -41,15 +41,16 @@ export function ServiceAccounts() {
     queryKey: ["service-accounts", name, page.cursor, size],
     queryFn: () => serviceAccountPage(name, page.cursor, size),
   });
-  const mayReadSettings = useMay("settings.get");
+  const can = useAllowed();
+  const mayReadSettings = can("get-settings") === true;
   const settings = useQuery({
     queryKey: ["settings"],
     queryFn: readSettings,
     enabled: mayReadSettings,
   });
-  const mayCreate = useMay("iam.serviceAccounts.create");
-  const mayUpdate = useMay("iam.serviceAccounts.update");
-  const mayRemove = useMay("iam.serviceAccounts.delete");
+  const mayCreate = can("create-service-account") === true;
+  const mayUpdate = can("update-service-account") === true;
+  const mayRemove = can("delete-service-account") === true;
   const cache = useQueryClient();
   const { busy, notice, error, run } = useAccountAction([
     ["service-accounts"],
@@ -434,14 +435,15 @@ function Keys({
   busy: boolean;
   run: (what: string, doing: () => Promise<string>) => void;
 }) {
-  const mayRead = useMay("iam.serviceAccounts.keys.list");
+  const can = useAllowed();
+  const mayRead = can("list-service-account-keys") === true;
   const keyQuery = useQuery({
     queryKey: ["service-account-keys", account],
     enabled: mayRead,
     queryFn: () => serviceAccountKeys(account),
   });
-  const mayAdd = useMay("iam.serviceAccounts.keys.create");
-  const mayRevoke = useMay("iam.serviceAccounts.keys.delete");
+  const mayAdd = can("add-service-account-key") === true;
+  const mayRevoke = can("delete-service-account-key") === true;
   const [keyId, setKeyId] = useState("");
   const [publicKey, setPublicKey] = useState("");
   const keys = keyQuery.data ?? [];

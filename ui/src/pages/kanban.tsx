@@ -12,7 +12,8 @@ import { useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { roadmap, move, processDefinition as readProcessDefinition } from "../api/api";
-import { useApiQuery, useMay } from "../shell/queries";
+import { useApiQuery } from "../shell/queries";
+import { useAllowed } from "../shell/permissions";
 import { allStates, stateName } from "../process";
 import "./kanban.css";
 
@@ -36,7 +37,8 @@ export function Intents({ search }: { search: BoardSearch }) {
     ? processAnswer.data.value
     : undefined;
   const cache = useQueryClient();
-  const mayMove = useMay("intents.transition");
+  const can = useAllowed();
+  const mayMove = can("transition-intent") === true;
   const stages = allStates(processDefinition);
   const { query, pending } = search;
   const go = useNavigate({ from: "/intents" });

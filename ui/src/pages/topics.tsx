@@ -9,7 +9,7 @@ import { ApiFailure } from "../api/http";
 import { errorMessage } from "../api/errors";
 import { PageActions } from "../shell/page-actions";
 import { useRef, useState } from "react";
-import { useMay } from "../shell/queries";
+import { useAllowed } from "../shell/permissions";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -54,9 +54,13 @@ export function Topics({ named }: { named?: string }) {
   const [archived, setArchived] = useState(false);
   const [size, setSize] = useState(20);
   const [busy, setBusy] = useState(false);
-  const mayCreate = useMay("topics.create");
-  const mayUpdate = useMay("topics.update");
-  const mayDelete = useMay("topics.delete");
+  const can = useAllowed();
+  const mayList = can("list-topics") === true;
+  const mayOpen = can("get-topic") === true;
+  const mayReadComments = can("list-topic-comments") === true;
+  const mayCreate = can("start-topic") === true;
+  const mayUpdate = can("update-topic") === true;
+  const mayDelete = can("delete-topic") === true;
   const [deleting, setDeleting] = useState<string>();
   const deleteButton = useRef<HTMLButtonElement>(null);
   const [error, setError] = useState("");
@@ -75,13 +79,14 @@ export function Topics({ named }: { named?: string }) {
       "list",
       { cursor: pagination.cursor, size, search, archived },
     ],
+    enabled: mayList && !named,
     queryFn: () =>
       topics({ cursor: pagination.cursor, size, search, archived }),
   });
   const detail = useQuery({
-    queryKey: ["topics", "detail", selectedID],
-    queryFn: () => topic(selectedID!),
-    enabled: !!selectedID,
+    queryKey: ["topics", "detail", selectedID, mayReadComments],
+    queryFn: () => topic(selectedID!, mayReadComments),
+    enabled: !!selectedID && mayOpen,
   });
   const selected = detail.data;
   const missing =
@@ -104,7 +109,7 @@ export function Topics({ named }: { named?: string }) {
       setArchived(false);
       await cache.invalidateQueries({ queryKey: ["topics"] });
       setCreating(false);
-      open(topic.id);
+      if (mayOpen) open(topic.id);
     } catch {
       setError("Could not save this brainstorm. Your message is still here.");
     } finally {
@@ -205,7 +210,9 @@ export function Topics({ named }: { named?: string }) {
         </section>
       )}
       {selected ? (
-        <TopicConversation key={selected.id} topic={selected} />
+        mayReadComments && (
+          <TopicConversation key={selected.id} topic={selected} />
+        )
       ) : (
         <div className="topic-welcome">
           <h2>
@@ -286,7 +293,7 @@ export function Topics({ named }: { named?: string }) {
       data-selected={!!selectedID}
     >
       <PageActions>
-        {(named || creating || (previewID && !preview.fits)) && (
+        {mayList && (named || creating || (previewID && !preview.fits)) && (
           <Button variant="quiet" onClick={close}>
             Back to brainstorms
           </Button>
@@ -339,33 +346,40 @@ export function Topics({ named }: { named?: string }) {
             />
             <div className="topic-rows">
               {query.isError && <p role="alert">Could not read brainstorms.</p>}
-              {rows.map((t) => (
-                <Link
-                  className="topic-row"
-                  key={t.id}
-                  to="/brainstorming/$topic"
-                  params={{ topic: t.id }}
-                  onClick={(event) => {
-                    if (
-                      !event.ctrlKey &&
-                      !event.metaKey &&
-                      !event.shiftKey &&
-                      event.button === 0
-                    ) {
-                      event.preventDefault();
-                      open(t.id);
-                    }
-                  }}
-                  aria-current={t.id === selectedID ? "page" : undefined}
-                >
-                  <b>{t.title}</b>
-                  <p>{t.preview}</p>
-                  <small>
-                    {new Date(t.updated).toLocaleString()}
-                    {t.unread > 0 ? ` · ${t.unread} unread` : ""}
-                  </small>
-                </Link>
-              ))}
+              {rows.map((t) =>
+                mayOpen ? (
+                  <Link
+                    className="topic-row"
+                    key={t.id}
+                    to="/brainstorming/$topic"
+                    params={{ topic: t.id }}
+                    onClick={(event) => {
+                      if (
+                        !event.ctrlKey &&
+                        !event.metaKey &&
+                        !event.shiftKey &&
+                        event.button === 0
+                      ) {
+                        event.preventDefault();
+                        open(t.id);
+                      }
+                    }}
+                    aria-current={t.id === selectedID ? "page" : undefined}
+                  >
+                    <b>{t.title}</b>
+                    <p>{t.preview}</p>
+                    <small>
+                      {new Date(t.updated).toLocaleString()}
+                      {t.unread > 0 ? ` · ${t.unread} unread` : ""}
+                    </small>
+                  </Link>
+                ) : (
+                  <div className="topic-row" key={t.id}>
+                    <b>{t.title}</b>
+                    <p>{t.preview}</p>
+                  </div>
+                ),
+              )}
               {!query.isPending && !query.isError && !rows.length && (
                 <p>No matching brainstorms.</p>
               )}
@@ -409,7 +423,8 @@ export function Topics({ named }: { named?: string }) {
   );
 }
 function TopicConversation({ topic }: { topic: Topic }) {
-  const mayRead = useMay("topics.comments.get");
+  const can = useAllowed();
+  const mayRead = can("list-topic-comments") === true;
   return (
     <Conversation
       about="topics"
@@ -451,9 +466,10 @@ function TopicConversation({ topic }: { topic: Topic }) {
   );
 }
 export function RoadmapConversation() {
+  const mayCreate = useAllowed()("start-topic") === true;
   const q = useQuery({
-    queryKey: ["topics", "roadmap"],
-    queryFn: roadmapTopic,
+    queryKey: ["topics", "roadmap", mayCreate],
+    queryFn: () => roadmapTopic(mayCreate),
   });
   return q.data ? (
     <TopicConversation topic={q.data} />

@@ -296,7 +296,7 @@ func TestASessionSaysWhatTheCallerMayDo(t *testing.T) {
 	for _, one := range body.Permissions {
 		permissions[one] = true
 	}
-	if !permissions["intents.get"] || !permissions["intents.comments.get"] {
+	if !permissions["intents.get"] || !permissions["intents.comments.list"] {
 		t.Errorf("a reader is told it holds %v", body.Permissions)
 	}
 	if permissions["intents.create"] || permissions["settings.update"] {

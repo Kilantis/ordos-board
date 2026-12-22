@@ -28,7 +28,8 @@ import type {
   Intent as IntentData,
   DocumentSection,
 } from "../api/api";
-import { useApiQuery, useMay } from "../shell/queries";
+import { useApiQuery } from "../shell/queries";
+import { useAllowed } from "../shell/permissions";
 import { stateName, allStates, useProcessDefinition } from "../process";
 import { Conversation } from "../parts/conversation";
 import { markThreadRead } from "../api/reading";
@@ -38,12 +39,19 @@ import { PageActions } from "../shell/page-actions";
 import "./intent.css";
 export function OneIntent({
   named,
-  tab = "intent",
+  tab: requestedTab = "intent",
 }: {
   named: string;
   tab?: "intent" | "proof";
 }): ReactElement {
-  const answer = useApiQuery(["intent", named], () => intent(named));
+  const can = useAllowed();
+  const dependencies = can("list-intent-dependencies") === true;
+  const comments = can("list-intent-comments") === true;
+  const proof = can("get-intent-proof") === true;
+  const tab = proof ? requestedTab : "intent";
+  const answer = useApiQuery(["intent", named, dependencies, comments], () =>
+    intent(named, { dependencies, comments }),
+  );
   const processDefinition = useProcessDefinition();
   const cache = useQueryClient();
   const go = useNavigate();
@@ -54,13 +62,13 @@ export function OneIntent({
   }, [compact]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const mayMove = useMay("intents.transition");
-  const mayClose = useMay("intents.close");
-  const mayReopen = useMay("intents.open");
-  const mayWrite = useMay("intents.update");
-  const mayEdit = useMay("intents.comments.update");
-  const mayErase = useMay("intents.comments.delete");
-  const mayMarkRead = useMay("intents.notifications.list");
+  const mayMove = can("transition-intent", "get-process") === true;
+  const mayClose = can("close-intent") === true;
+  const mayReopen = can("open-intent") === true;
+  const mayWrite = can("patch-intent") === true;
+  const mayEdit = can("edit-intent-comment") === true;
+  const mayErase = can("delete-intent-comment") === true;
+  const mayMarkRead = can("mark-intent-notifications-read") === true;
   const [writing, setWriting] = useState(false);
   const intentData = answer.data?.ok ? answer.data.value : undefined;
   const closed = intentData?.closed ?? false;
@@ -123,7 +131,7 @@ export function OneIntent({
     <div
       className="page unified-intent"
       data-page="intent"
-      data-comments-open={showComments}
+      data-comments-open={comments && showComments}
     >
       <div className="left">
         {closed && (
@@ -238,12 +246,14 @@ export function OneIntent({
               label="Intent documents"
               className="document-tabs"
               value={tab}
-              items={(["intent", "proof"] as const).map((t) => ({
-                value: t,
-                id: "document-tab-" + t,
-                panel: "document-panel",
-                label: t === "intent" ? "Intent" : "Proof",
-              }))}
+              items={(["intent", "proof"] as const)
+                .filter((t) => t === "intent" || proof)
+                .map((t) => ({
+                  value: t,
+                  id: "document-tab-" + t,
+                  panel: "document-panel",
+                  label: t === "intent" ? "Intent" : "Proof",
+                }))}
               onChange={(t) =>
                 void go({
                   to: "/intents/$intent",
@@ -263,7 +273,9 @@ export function OneIntent({
                 <div className="intent-document">
                   <div className="document-body">
                     <Digest intentData={intentData} />
-                    <Dependencies closed={closed} intentData={intentData} />
+                    {dependencies && (
+                      <Dependencies closed={closed} intentData={intentData} />
+                    )}
                     <Document intentData={intentData} />
                   </div>
                 </div>
@@ -274,57 +286,59 @@ export function OneIntent({
           </>
         )}
       </div>
-      <DiscussionPanel
-        id="intent-comments"
-        className="right"
-        open={showComments}
-        onToggle={() => setShowComments(!showComments)}
-      >
-        <Conversation
-          about="intents"
-          key={named}
-          thread={named}
-          title="Comments"
-          messages={intentData.conversation}
-          resourceID={intentData.intent}
-          previousComments={intentData.previousComments}
-          unread={intentData.unread}
-          acknowledge={mayMarkRead ? () => markThreadRead(named) : undefined}
-          edit={
-            mayEdit
-              ? async (comment, text) => {
-                  const done = await editComment(
-                    { about: "intents", id: named },
-                    comment,
-                    text,
-                  );
-                  if (!done.ok) throw Error(errorMessage(done.error));
-                }
-              : undefined
-          }
-          remove={
-            mayErase
-              ? async (comment) => {
-                  const done = await deleteComment(
-                    { about: "intents", id: named },
-                    comment,
-                  );
-                  if (!done.ok) throw Error(errorMessage(done.error));
-                }
-              : undefined
-          }
-          send={async (body, files) => {
-            const result = await comment(
-              named,
-              body,
-              files,
-              tab === "proof" ? intentData.recording : undefined,
-            );
-            if (!result.ok) throw Error(errorMessage(result.error));
-          }}
-          note="Shared by the intent and its recorded proof."
-        />
-      </DiscussionPanel>
+      {comments && (
+        <DiscussionPanel
+          id="intent-comments"
+          className="right"
+          open={showComments}
+          onToggle={() => setShowComments(!showComments)}
+        >
+          <Conversation
+            about="intents"
+            key={named}
+            thread={named}
+            title="Comments"
+            messages={intentData.conversation}
+            resourceID={intentData.intent}
+            previousComments={intentData.previousComments}
+            unread={intentData.unread}
+            acknowledge={mayMarkRead ? () => markThreadRead(named) : undefined}
+            edit={
+              mayEdit
+                ? async (comment, text) => {
+                    const done = await editComment(
+                      { about: "intents", id: named },
+                      comment,
+                      text,
+                    );
+                    if (!done.ok) throw Error(errorMessage(done.error));
+                  }
+                : undefined
+            }
+            remove={
+              mayErase
+                ? async (comment) => {
+                    const done = await deleteComment(
+                      { about: "intents", id: named },
+                      comment,
+                    );
+                    if (!done.ok) throw Error(errorMessage(done.error));
+                  }
+                : undefined
+            }
+            send={async (body, files) => {
+              const result = await comment(
+                named,
+                body,
+                files,
+                tab === "proof" ? intentData.recording : undefined,
+              );
+              if (!result.ok) throw Error(errorMessage(result.error));
+            }}
+            note="Shared by the intent and its recorded proof."
+          />
+        </DiscussionPanel>
+      )}
     </div>
   );
 }
@@ -375,8 +389,9 @@ function Dependencies({
   closed: boolean;
 }) {
   const cache = useQueryClient();
-  const mayLink = useMay("intents.update");
-  const mayUnlink = useMay("intents.update");
+  const can = useAllowed();
+  const mayLink = can("patch-intent") === true;
+  const mayUnlink = can("patch-intent") === true;
   const [after, setAfter] = useState("");
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState(false);

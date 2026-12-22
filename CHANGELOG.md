@@ -7,3 +7,30 @@ Notable changes to this project are listed here. The format follows
 ## [Unreleased]
 
 No version has been released yet.
+
+### Added
+
+- The interface uses the API contract to show the pages and actions available
+  to the signed-in user. Opening a restricted page directly shows an access
+  denied message.
+- The contract names the permission of the read-marker routes
+  (`POST .../notifications:markRead`, `POST /topics/{topic}/comments:markRead`).
+
+### Changed
+
+- Review custom roles before upgrading. A role that could only revoke a
+  principal's assignments can now grant roles and replace all assignments
+  with `iam.bindings.update`, subject to the caller's grant limits. A role
+  with `objects.metadata.get` can now read file contents with `objects.get`.
+- Operations on the same data share one permission, and a GET on a collection
+  uses `list`. Custom roles holding a merged or renamed permission hold the
+  permission that now covers its routes:
+  - `objects.metadata.get` becomes `objects.get`.
+  - `iam.serviceAccounts.keys.list` and `iam.serviceAccounts.keys.get` become
+    `iam.serviceAccounts.get`.
+  - `iam.bindings.principals.get` and `iam.bindings.roles.get` become
+    `iam.bindings.get`; `iam.bindings.principals.update/delete`,
+    `iam.bindings.roles.update/delete` and `iam.bindings.replaceAll` become
+    `iam.bindings.update`.
+  - `intents.comments.get` and `topics.comments.get` become
+    `intents.comments.list` and `topics.comments.list`.

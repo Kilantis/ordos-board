@@ -32,11 +32,6 @@ export type * from "./models";
 /** API adapters. Screen models live in models.ts; HTTP response types stay here. */
 import { ApiFailure, setCSRFToken, read, write } from "./http";
 
-/** Whether the signed-in caller holds a permission. */
-export function may(session: Session | undefined, permission: string): boolean {
-  return session?.permissions.includes(permission) ?? false;
-}
-
 function sessionOf(body: SessionBody): Session {
   return {
     account: body.account.id,
@@ -168,14 +163,12 @@ interface SessionBody {
 /* Turning the board's shapes into the ones the screens draw. */
 
 function processDefinitionOf(body: ProcessBody): ProcessDefinition {
-  const states = body.states.map(
-    (one): ProcessState => ({
-      key: one.key,
-      name: one.name,
-      note: one.note ?? "",
-      outside: one.outside,
-    }),
-  );
+  const states = body.states.map((one): ProcessState => ({
+    key: one.key,
+    name: one.name,
+    note: one.note ?? "",
+    outside: one.outside,
+  }));
   return {
     updatedAt: body.updatedAt,
     version: body.version,
@@ -271,21 +264,25 @@ export function processDefinition(): Promise<ApiResult<ProcessDefinition>> {
   );
 }
 
-/** Read recent unread notifications and open intents. */
-export function overview(): Promise<ApiResult<OverviewData>> {
+/** Read open intents and, when asked, recent unread notifications. */
+export function overview(
+  notifications: boolean,
+): Promise<ApiResult<OverviewData>> {
   return result(async () => {
     const [actions, moving] = await Promise.all([
-      read<{ items: Notification[]; next?: string }>("/notifications", {
-        query: { unread: true, perIntent: "top", limit: 10 },
-      }),
+      notifications
+        ? read<{ items: Notification[]; next?: string }>("/notifications", {
+            query: { unread: true, perIntent: "top", limit: 10 },
+          })
+        : undefined,
       read<{ items: IntentBody[]; total: number }>("/intents", {
         query: { closed: false, order: "updated", limit: 10 },
       }),
     ]);
     return {
       updatedAt: new Date().toISOString(),
-      pendingActions: actions.items,
-      moreActions: Boolean(actions.next),
+      pendingActions: actions?.items,
+      moreActions: Boolean(actions?.next),
       openIntents: moving.total,
       activeIntents: moving.items.map(itemOf),
     };
@@ -353,15 +350,20 @@ function relatedOf(one: IntentBody): Dependency {
 /** Read one intent: its document, dependencies, proof, latest run and
  * conversation. `/intents/{id}` carries the intent, its proof and its
  * latest run together; dependencies and comments are their own resources. */
-export function intent(id: string): Promise<ApiResult<Intent>> {
+export function intent(
+  id: string,
+  include = { dependencies: true, comments: true },
+): Promise<ApiResult<Intent>> {
   return result(
     async () => {
       const [body, deps, thread] = await Promise.all([
         read<IntentBody>(`/intents/${encodeURIComponent(id)}`),
-        read<{ after: IntentBody[]; before: IntentBody[] }>(
-          `/intents/${encodeURIComponent(id)}/dependencies`,
-        ),
-        comments({ about: "intents", id }),
+        include.dependencies
+          ? read<{ after: IntentBody[]; before: IntentBody[] }>(
+              `/intents/${encodeURIComponent(id)}/dependencies`,
+            )
+          : undefined,
+        include.comments ? comments({ about: "intents", id }) : undefined,
       ]);
       return {
         updatedAt: body.updatedAt,
@@ -383,12 +385,12 @@ export function intent(id: string): Promise<ApiResult<Intent>> {
         writtenBy: body.writtenBy ?? "",
         published: body.published ?? "",
         document: body.document ?? [],
-        dependencies: deps.after.map(relatedOf),
-        dependents: deps.before.map(relatedOf),
-        conversation: thread.items,
-        previousComments: thread.next,
+        dependencies: deps?.after.map(relatedOf) ?? [],
+        dependents: deps?.before.map(relatedOf) ?? [],
+        conversation: thread?.items ?? [],
+        previousComments: thread?.next,
         comments: body.comments,
-        unread: thread.unread,
+        unread: thread?.unread ?? 0,
         proof: Boolean(body.proof),
         recording: body.proof?.id,
       };

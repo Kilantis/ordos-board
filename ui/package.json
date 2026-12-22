@@ -8,6 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "dev": "vite",
     "types": "tsc -p tsconfig.test.json --noEmit",
+    "operations": "tools/operations.sh",
     "test": "vitest run",
     "coverage": "vitest run --coverage"
   },

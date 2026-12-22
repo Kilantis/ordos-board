@@ -252,12 +252,7 @@ test("a rejected intent creation displays the server error", async () => {
 
 test("a reader is not offered the intent it cannot write", async () => {
   start();
-  allows(
-    "intents.list",
-    "intents.get",
-    "intent-order.read",
-    "intents.comments.get",
-  );
+  allows("intents.list", "intents.get", "intents.comments.list");
   opened("/roadmap");
   await screen.findByText("The docker runner");
   expect(screen.queryByRole("button", { name: "Add intent" })).toBeNull();

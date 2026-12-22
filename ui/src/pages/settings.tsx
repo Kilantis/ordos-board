@@ -4,7 +4,7 @@ import { useBlocker } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { PageFrame } from "../parts/page-frame";
 import { PageActions } from "../shell/page-actions";
-import { useMay } from "../shell/queries";
+import { useAllowed } from "../shell/permissions";
 import {
   readSettings,
   saveSettings,
@@ -28,7 +28,8 @@ export function Settings() {
 
 function Editor({ initial }: { initial: SettingsData }) {
   const cache = useQueryClient();
-  const maySave = useMay("settings.update");
+  const can = useAllowed();
+  const maySave = can("save-settings") === true;
   const [version, setVersion] = useState(initial.version);
   const [baseline, setBaseline] = useState({
     uploadLimit: initial.uploadLimit,

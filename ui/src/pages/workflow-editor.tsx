@@ -15,7 +15,7 @@ import {
 import { PageFrame } from "../parts/page-frame";
 import { PageActions } from "../shell/page-actions";
 import { PresentationSwitch } from "../parts/presentation-switch";
-import { useMay } from "../shell/queries";
+import { useAllowed } from "../shell/permissions";
 import "./settings.css";
 import "./settings-editor.css";
 
@@ -56,7 +56,8 @@ export function ProcessEditor() {
 
 function Editor({ initial }: { initial: ProcessStates }) {
   const cache = useQueryClient();
-  const maySave = useMay("process.update");
+  const can = useAllowed();
+  const maySave = can("save-process") === true;
   const [version, setVersion] = useState(initial.version);
   const [baseline, setBaseline] = useState(() => splitOf(initial.states));
   const [stages, setStages] = useState(baseline.stages);

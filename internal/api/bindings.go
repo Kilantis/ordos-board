@@ -109,7 +109,7 @@ func (s *Server) mountIAMBindings(group huma.API) {
 	}, func(ctx context.Context, in *listBindingsInput) (*bindingsOutput, error) {
 		return s.bindingPage(ctx, accessStore.BindingScope{FilterRole: access.Role(in.Role)}, in.Principal, in.After, in.Limit)
 	})
-	mount(group, access.IAMBindingsReplaceAll, huma.Operation{
+	mount(group, access.IAMBindingsUpdate, huma.Operation{
 		OperationID: "replace-all-iam-bindings", Method: http.MethodPut, Path: "/iam/bindings",
 		Summary: "Replace all role assignments", MaxBodyBytes: 1024 * 1024,
 	}, func(ctx context.Context, in *replaceAllBindingsInput) (*bindingsOutput, error) {
@@ -131,12 +131,12 @@ func (s *Server) mountIAMBindings(group huma.API) {
 		}
 		return s.bindingPage(ctx, accessStore.BindingScope{}, "", "", 50)
 	})
-	mount(group, access.IAMBindingsRolesGet, huma.Operation{
+	mount(group, access.IAMBindingsGet, huma.Operation{
 		OperationID: "get-role-bindings", Method: http.MethodGet, Path: "/iam/bindings/roles/{role}", Summary: "List a role's principals",
 	}, func(ctx context.Context, in *rolePrincipalsInput) (*bindingsOutput, error) {
 		return s.bindingPage(ctx, accessStore.BindingScope{Role: access.Role(in.Role)}, "", in.After, in.Limit)
 	})
-	mount(group, access.IAMBindingsRolesUpdate, huma.Operation{
+	mount(group, access.IAMBindingsUpdate, huma.Operation{
 		OperationID: "set-role-principals", Method: http.MethodPut, Path: "/iam/bindings/roles/{role}", Summary: "Replace a role's principals", MaxBodyBytes: 128 * 1024,
 	}, func(ctx context.Context, in *setRolePrincipalsInput) (*bindingsOutput, error) {
 		scope := accessStore.BindingScope{Role: access.Role(in.Role)}
@@ -149,7 +149,7 @@ func (s *Server) mountIAMBindings(group huma.API) {
 		}
 		return s.bindingPage(ctx, scope, "", "", 50)
 	})
-	mount(group, access.IAMBindingsRolesUpdate, huma.Operation{
+	mount(group, access.IAMBindingsUpdate, huma.Operation{
 		OperationID: "patch-role-principals", Method: http.MethodPatch, Path: "/iam/bindings/roles/{role}", Summary: "Grant or revoke a role for selected principals", MaxBodyBytes: 128 * 1024,
 	}, func(ctx context.Context, in *patchRolePrincipalsInput) (*bindingsOutput, error) {
 		if err := checkNoOverlap(in.Body.Add, in.Body.Remove); err != nil {
@@ -169,17 +169,17 @@ func (s *Server) mountIAMBindings(group huma.API) {
 		}
 		return s.bindingPage(ctx, scope, "", "", 50)
 	})
-	mount(group, access.IAMBindingsRolesDelete, huma.Operation{
+	mount(group, access.IAMBindingsUpdate, huma.Operation{
 		OperationID: "delete-role-bindings", Method: http.MethodDelete, Path: "/iam/bindings/roles/{role}", Summary: "Revoke a role from everyone", DefaultStatus: http.StatusNoContent,
 	}, func(ctx context.Context, in *roleNameParam) (*struct{}, error) {
 		return nil, s.apiError(ctx, "revoke the role", s.options.Accounts.DeleteBindings(ctx, accessStore.BindingScope{Role: access.Role(in.Role)}, s.options.Now()))
 	})
-	mount(group, access.IAMBindingsPrincipalsGet, huma.Operation{
+	mount(group, access.IAMBindingsGet, huma.Operation{
 		OperationID: "get-principal-bindings", Method: http.MethodGet, Path: "/iam/bindings/principals/{principal}", Summary: "Get a principal's roles",
 	}, func(ctx context.Context, in *principalParam) (*bindingOutput, error) {
 		return s.principalBinding(ctx, in.Principal, false)
 	})
-	mount(group, access.IAMBindingsPrincipalsUpdate, huma.Operation{
+	mount(group, access.IAMBindingsUpdate, huma.Operation{
 		OperationID: "set-principal-roles", Method: http.MethodPut, Path: "/iam/bindings/principals/{principal}", Summary: "Replace a principal's roles", MaxBodyBytes: 8192,
 	}, func(ctx context.Context, in *setPrincipalRolesInput) (*bindingOutput, error) {
 		principal, err := access.ParsePrincipal(in.Principal)
@@ -195,7 +195,7 @@ func (s *Server) mountIAMBindings(group huma.API) {
 		}
 		return s.principalBinding(ctx, in.Principal, true)
 	})
-	mount(group, access.IAMBindingsPrincipalsUpdate, huma.Operation{
+	mount(group, access.IAMBindingsUpdate, huma.Operation{
 		OperationID: "patch-principal-roles", Method: http.MethodPatch, Path: "/iam/bindings/principals/{principal}", Summary: "Grant or revoke a principal's roles", MaxBodyBytes: 8192,
 	}, func(ctx context.Context, in *patchPrincipalRolesInput) (*bindingOutput, error) {
 		principal, err := access.ParsePrincipal(in.Principal)
@@ -214,7 +214,7 @@ func (s *Server) mountIAMBindings(group huma.API) {
 		}
 		return s.principalBinding(ctx, in.Principal, true)
 	})
-	mount(group, access.IAMBindingsPrincipalsDelete, huma.Operation{
+	mount(group, access.IAMBindingsUpdate, huma.Operation{
 		OperationID: "delete-principal-bindings", Method: http.MethodDelete, Path: "/iam/bindings/principals/{principal}", Summary: "Revoke a principal's roles", DefaultStatus: http.StatusNoContent,
 	}, func(ctx context.Context, in *principalParam) (*struct{}, error) {
 		return nil, s.apiError(ctx, "delete the binding", s.options.Accounts.DeleteBindings(ctx, accessStore.BindingScope{Principal: in.Principal}, s.options.Now()))
