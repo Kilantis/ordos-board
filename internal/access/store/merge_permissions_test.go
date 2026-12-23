@@ -25,22 +25,7 @@ func TestMergedPermissionsMigration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	previous := fstest.MapFS{}
-	err = fs.WalkDir(schema, ".", func(path string, entry fs.DirEntry, err error) error {
-		if err != nil || entry.IsDir() || entry.Name() >= "0003-merge-permissions.sql" {
-			return err
-		}
-		data, err := fs.ReadFile(schema, path)
-		if err != nil {
-			return err
-		}
-		previous[path] = &fstest.MapFile{Data: data}
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := database.Migrate(ctx, name, previous); err != nil {
+	if err := database.Migrate(ctx, name, schemaBefore(t, schema, "0003")); err != nil {
 		t.Fatal(err)
 	}
 	err = database.Write(ctx, func(tx *sql.Tx) error {
@@ -54,7 +39,7 @@ func TestMergedPermissionsMigration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := database.Migrate(ctx, name, schema); err != nil {
+	if err := database.Migrate(ctx, name, schemaBefore(t, schema, "0004")); err != nil {
 		t.Fatal(err)
 	}
 	want := map[string]string{
@@ -63,7 +48,36 @@ func TestMergedPermissionsMigration(t *testing.T) {
 		"keys":      `["iam.serviceAccounts.get","iam.serviceAccounts.keys.create"]`,
 		"opener":    `["intents.open","intents.close"]`,
 	}
-	err = database.Read(ctx, func(tx *sql.Tx) error {
+	checkCustomRoles(t, database, want)
+}
+
+// schemaBefore returns the migrations whose names sort before first.
+func schemaBefore(t *testing.T, schema fs.FS, first string) fstest.MapFS {
+	t.Helper()
+	previous := fstest.MapFS{}
+	err := fs.WalkDir(schema, ".", func(path string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() || entry.Name() >= first {
+			return err
+		}
+		data, err := fs.ReadFile(schema, path)
+		if err != nil {
+			return err
+		}
+		previous[path] = &fstest.MapFile{Data: data}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return previous
+}
+
+// checkCustomRoles compares every custom role's stored permissions with want
+// and checks that each one is in the catalog.
+func checkCustomRoles(t *testing.T, database *db.Database, want map[string]string) {
+	t.Helper()
+	ctx := t.Context()
+	err := database.Read(ctx, func(tx *sql.Tx) error {
 		rows, err := tx.QueryContext(ctx, `SELECT name,permissions FROM auth_custom_roles ORDER BY name`)
 		if err != nil {
 			return err

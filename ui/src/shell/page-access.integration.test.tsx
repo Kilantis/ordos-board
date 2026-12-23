@@ -15,7 +15,7 @@ test("navigation offers only the pages whose route may open", async () => {
   expect(
     sidebar.getByRole("link", { name: "Identity federations" }),
   ).toBeTruthy();
-  expect(sidebar.getByRole("link", { name: "Roles" })).toBeTruthy();
+  expect(sidebar.queryByRole("link", { name: "Roles" })).toBeNull();
   expect(sidebar.queryByRole("link", { name: "Users" })).toBeNull();
   expect(sidebar.queryByRole("link", { name: "Brainstorming" })).toBeNull();
   expect(sidebar.queryByRole("button", { name: "Process" })).toBeNull();

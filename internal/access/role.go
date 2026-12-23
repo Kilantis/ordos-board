@@ -43,7 +43,8 @@ func Roles() []Role {
 // String returns the role as it is written.
 func (r Role) String() string { return string(r) }
 
-// reading is what every reader holds: the work, the process and the discussion.
+// reading is what every reader holds: the work, the process, the discussion
+// and the roles.
 var reading = []Permission{
 	IntentsList, IntentsGet,
 	IntentsDependenciesList,
@@ -55,6 +56,7 @@ var reading = []Permission{
 	TopicsList, TopicsGet,
 	TopicsCommentsList,
 	ObjectsList, ObjectsGet,
+	IAMRolesList, IAMRolesGet,
 }
 
 // editing is what an editor adds to reading: moving work and discussing it.

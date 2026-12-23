@@ -10,21 +10,21 @@ import (
 	"code.kilantis.com/ordos-board/internal/access"
 )
 
-func TestAuthenticatedRoleCatalog(t *testing.T) {
+func TestRoleCatalog(t *testing.T) {
 	b := serve(t)
 	reader := b.account(t, "ana", access.RoleReader)
 	answered := reader.get(t, "/iam/roles")
 	if answered.status != http.StatusOK {
 		t.Fatalf("a reader listing roles: %d %s", answered.status, answered.raw)
 	}
-	var roles []struct {
-		Name    string `json:"name"`
-		Builtin bool   `json:"builtin"`
-	}
+	var roles []map[string]any
 	answered.into(t, &roles)
 	found := map[string]bool{}
 	for _, role := range roles {
-		found[role.Name] = role.Builtin
+		found[role["name"].(string)] = role["builtin"].(bool)
+		if _, listed := role["permissions"]; listed {
+			t.Errorf("the role list shows the permissions of %v", role["name"])
+		}
 	}
 	for _, want := range []string{"reader", "editor", "admin", "integration"} {
 		if !found[want] {
@@ -32,9 +32,29 @@ func TestAuthenticatedRoleCatalog(t *testing.T) {
 		}
 	}
 
+	one := reader.get(t, "/iam/roles/editor")
+	var role struct {
+		Permissions []string `json:"permissions"`
+	}
+	one.into(t, &role)
+	if one.status != http.StatusOK || len(role.Permissions) == 0 {
+		t.Errorf("a reader reading a role: %d %s", one.status, one.raw)
+	}
+
 	permissions := reader.get(t, "/iam/permissions")
 	if permissions.status != http.StatusOK {
 		t.Fatalf("a reader listing permissions: %d %s", permissions.status, permissions.raw)
+	}
+
+	// Integration administers no identity and reads no role.
+	integration := b.account(t, "ops", access.RoleIntegration)
+	for _, path := range []string{"/iam/roles", "/iam/roles/editor"} {
+		if refused := integration.get(t, path); refused.status != http.StatusForbidden {
+			t.Errorf("integration reading %s: %d", path, refused.status)
+		}
+	}
+	if catalog := integration.get(t, "/iam/permissions"); catalog.status != http.StatusOK {
+		t.Errorf("integration listing permissions: %d", catalog.status)
 	}
 }
 

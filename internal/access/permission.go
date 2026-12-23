@@ -115,7 +115,10 @@ const (
 	IAMServiceAccountsKeysCreate Permission = "iam.serviceAccounts.keys.create"
 	IAMServiceAccountsKeysDelete Permission = "iam.serviceAccounts.keys.delete"
 
-	// Authenticated callers can read roles. Creating a role requires IAMRolesUpdate.
+	// IAMRolesList names the roles; IAMRolesGet reads one role's permissions.
+	// Creating a role requires IAMRolesUpdate.
+	IAMRolesList   Permission = "iam.roles.list"
+	IAMRolesGet    Permission = "iam.roles.get"
 	IAMRolesUpdate Permission = "iam.roles.update"
 	IAMRolesDelete Permission = "iam.roles.delete"
 
@@ -156,7 +159,7 @@ var permissions = []Permission{
 	IAMUsersSessionsList, IAMUsersSessionsRevoke,
 	IAMServiceAccountsList, IAMServiceAccountsGet, IAMServiceAccountsCreate, IAMServiceAccountsUpdate, IAMServiceAccountsDelete,
 	IAMServiceAccountsKeysCreate, IAMServiceAccountsKeysDelete,
-	IAMRolesUpdate, IAMRolesDelete,
+	IAMRolesList, IAMRolesGet, IAMRolesUpdate, IAMRolesDelete,
 	FederationsList, FederationsGet, FederationsCreate, FederationsUpdate, FederationsDelete,
 	IAMBindingsList, IAMBindingsGet, IAMBindingsUpdate,
 }
@@ -192,6 +195,8 @@ func (p Permission) Description() string {
 var descriptions = map[Permission]string{
 	WebhooksTest:            "Send a configured webhook immediately, to the configured endpoint.",
 	WebhooksDeliveriesRetry: "Retry a failed webhook delivery.",
+	IAMRolesList:            "List the builtin and custom roles by name, without their permissions.",
+	IAMRolesGet:             "Read one role's permissions.",
 	IAMRolesUpdate:          "Replace a custom role's permissions, or create one with allowMissing=true.",
 	IAMRolesDelete:          "Delete a custom role not referenced by an account or a binding.",
 	IAMUsersResetPassword:   "Reset a user's password without their current one, revoking every credential they hold.",

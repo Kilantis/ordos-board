@@ -468,10 +468,14 @@ export async function deleteServiceAccount(id: string): Promise<void> {
   await write("DELETE", `/iam/serviceAccounts/${encodeURIComponent(id)}`);
 }
 
-/** One role, builtin or custom, as the catalog presents it. */
-export interface RoleInfo {
+/** One role, builtin or custom, as the role list names it. */
+export interface RoleSummary {
   name: BoardRole;
   builtin: boolean;
+}
+
+/** One role with the permissions it grants. */
+export interface RoleInfo extends RoleSummary {
   permissions: string[];
 }
 
@@ -481,9 +485,14 @@ export interface PermissionInfo {
   description: string;
 }
 
-/** Builtin roles and any custom roles this board has defined. */
-export async function roles(): Promise<RoleInfo[]> {
-  return read<RoleInfo[]>("/iam/roles");
+/** Builtin roles and any custom roles this board has defined, by name. */
+export async function roles(): Promise<RoleSummary[]> {
+  return read<RoleSummary[]>("/iam/roles");
+}
+
+/** One role with its permissions. */
+export async function role(name: string): Promise<RoleInfo> {
+  return read<RoleInfo>(`/iam/roles/${encodeURIComponent(name)}`);
 }
 
 /** The full set of permissions a role or a binding may hold. */

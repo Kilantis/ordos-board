@@ -25,6 +25,12 @@ func roleBody(info store.RoleInfo) RoleBody {
 	return RoleBody{Name: info.Name, Builtin: info.Builtin, Permissions: permissions}
 }
 
+// A RoleSummary names one role, builtin or custom, without its permissions.
+type RoleSummary struct {
+	Name    access.Role `json:"name"`
+	Builtin bool        `json:"builtin"`
+}
+
 // A PermissionBody is one entry of the static permission catalog.
 type PermissionBody struct {
 	Name        access.Permission `json:"name"`
@@ -44,28 +50,29 @@ type saveRoleInput struct {
 }
 
 type roleOutput struct{ Body RoleBody }
-type rolesOutput struct{ Body []RoleBody }
+type rolesOutput struct{ Body []RoleSummary }
 type permissionsOutput struct{ Body []PermissionBody }
 
-// mountRoles registers role management. Any authenticated caller can read
-// the role and permission catalogs.
+// mountRoles registers role management. Listing roles and reading one role's
+// permissions each require their permission; any authenticated caller can read
+// the permission catalog.
 func (s *Server) mountRoles(group huma.API) {
-	mountAuthenticated(group, huma.Operation{
+	mount(group, access.IAMRolesList, huma.Operation{
 		OperationID: "list-roles", Method: http.MethodGet, Path: "/iam/roles",
-		Summary: "List builtin and custom roles",
+		Summary: "List builtin and custom roles", Description: "Names each role without its permissions; read one role for them.",
 	}, func(ctx context.Context, _ *struct{}) (*rolesOutput, error) {
 		found, err := s.options.Accounts.ListRoles(ctx)
 		if err != nil {
 			return nil, s.apiError(ctx, "list the roles", err)
 		}
-		answer := &rolesOutput{Body: make([]RoleBody, 0, len(found))}
+		answer := &rolesOutput{Body: make([]RoleSummary, 0, len(found))}
 		for _, info := range found {
-			answer.Body = append(answer.Body, roleBody(info))
+			answer.Body = append(answer.Body, RoleSummary{Name: info.Name, Builtin: info.Builtin})
 		}
 		return answer, nil
 	})
 
-	mountAuthenticated(group, huma.Operation{
+	mount(group, access.IAMRolesGet, huma.Operation{
 		OperationID: "get-role", Method: http.MethodGet, Path: "/iam/roles/{name}",
 		Summary: "Read one role's permissions",
 	}, func(ctx context.Context, in *roleNameInput) (*roleOutput, error) {
