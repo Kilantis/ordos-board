@@ -62,9 +62,10 @@ export function Assignments() {
   const page = usePageCursor({ principal, role, size });
   const can = useAllowed();
   const mayList = can("list-iam-bindings") === true;
+  // Choosing roles needs their list.
   const mayCreate =
-    can("patch-principal-roles", "set-principal-roles") === true;
-  const mayUpdate = can("patch-principal-roles") === true;
+    can("patch-principal-roles", "set-principal-roles", "list-roles") === true;
+  const mayUpdate = can("patch-principal-roles", "list-roles") === true;
   const mayDelete = can("delete-principal-bindings") === true;
   const catalog = useRoleCatalog();
   const mayReadFederations = can("list-federations") === true;
@@ -109,16 +110,20 @@ export function Assignments() {
     ...(principal ? [{ field: "principal", value: principal }] : []),
     ...(role ? [{ field: "role", value: role }] : []),
   ];
-  const open = items.find((one) => one.principal === editing);
+  const open = mayUpdate
+    ? items.find((one) => one.principal === editing)
+    : undefined;
 
   return (
     <IamPage
       view="assignments"
       title="IAM"
       related={
-        <Link className="ds-button ds-button--quiet" to="/iam/roles">
-          View permissions
-        </Link>
+        can("list-roles") === true && (
+          <Link className="ds-button ds-button--quiet" to="/iam/roles">
+            View permissions
+          </Link>
+        )
       }
       action={
         mayCreate && (
