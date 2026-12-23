@@ -11,8 +11,8 @@ From the repository root, build ordos-board with its interface:
 ./run.sh build
 ```
 
-Build requirements are Go 1.26.10 or later, git, npm, Node.js 22
-(22.13 or newer), and Python 3. The build produces:
+Build requirements are Go 1.27.5 or later, git, npm, Node.js 26 and
+Python 3. The build produces:
 
 - `build/<platform>/ordos-board/bin/ordos-board`, the server with the embedded
   interface;

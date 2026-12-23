@@ -18,6 +18,7 @@ No version has been released yet.
 
 ### Changed
 
+- Building requires Go 1.27.5 and Node.js 26.
 - `GET /iam/roles` now requires `iam.roles.list` and returns only `name` and
   `builtin` for each role. To read permissions, use `GET /iam/roles/{name}`
   with `iam.roles.get`. Readers, editors and administrators have both
