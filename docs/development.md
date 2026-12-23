@@ -1,9 +1,8 @@
 # Development
 
 Start with the [Quickstart](quickstart.md). The Go module is at the
-repository root; frontend commands use `ui/`. Use Go 1.26.10 or later;
-Go 1.27 users need 1.27.3 or later for the equivalent security fixes.
-Set `GOTOOLCHAIN=go1.26.10` to reproduce the checked toolchain.
+repository root; frontend commands use `ui/`. Use Go 1.27.5 or later.
+Set `GOTOOLCHAIN=go1.27.5` to reproduce the checked toolchain.
 
 ## Checks
 

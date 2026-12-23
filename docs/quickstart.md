@@ -6,9 +6,9 @@ installed.
 
 ## Requirements
 
-- Go 1.26.10 or later
+- Go 1.27.5 or later
 - git
-- Node.js 22 (22.13 or newer), and npm
+- Node.js 26 and npm
 - Python 3
 
 ## 1. Build
