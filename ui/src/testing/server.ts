@@ -898,6 +898,7 @@ function session(): Record<string, unknown> {
 }
 
 const routes: Record<string, (request: TestRequest) => Response> = {
+  "GET /auth/oidc": () => jsonResponse({ enabled: false }),
   "GET /auth/me": () => jsonResponse(session()),
   "POST /auth/login": (request) =>
     request.body.password

@@ -20,6 +20,7 @@ import (
 	discussionStore "code.kilantis.com/ordos-board/internal/discussion/store"
 	intentStore "code.kilantis.com/ordos-board/internal/intent/store"
 	notificationStore "code.kilantis.com/ordos-board/internal/notification/store"
+	"code.kilantis.com/ordos-board/internal/oidcclient"
 	"code.kilantis.com/ordos-board/internal/pages"
 	proofStore "code.kilantis.com/ordos-board/internal/proof/store"
 	"code.kilantis.com/ordos-board/internal/settings"
@@ -158,7 +159,18 @@ func (b *board) server(directory string, log *slog.Logger) (*api.Server, error) 
 	if err != nil {
 		return nil, err
 	}
+	config := b.settings.OIDC
+	if config != nil {
+		local := *config
+		local.CAFile = settings.Directory(directory, local.CAFile)
+		config = &local
+	}
+	oidcLogin, err := oidcclient.New(config, b.settings.APIURL)
+	if err != nil {
+		return nil, err
+	}
 	options := api.Options{
+		OIDC:  oidcLogin,
 		Guard: guard, APIURL: b.settings.APIURL, Interface: pages.Files(),
 		Accounts: b.accounts, Configuration: b.configuration, Intents: b.intents,
 		Proofs: b.proofs, Discussion: b.discussion, Notifications: b.notifications,

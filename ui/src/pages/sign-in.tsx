@@ -7,7 +7,8 @@ import { signIn } from "../api/api";
 import { errorMessage } from "../api/errors";
 import { Note } from "../parts/note";
 import { ThemeSwitch } from "../shell/theme";
-import { useQueryClient } from "@tanstack/react-query";
+import { read } from "../api/http";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import "./sign-in.css";
 
 /** Sign-in is outside the application layout. */
@@ -19,7 +20,15 @@ export function SignIn(): ReactElement {
   const cache = useQueryClient();
   const [account, setAccount] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | undefined>(undefined);
+  const failed = new URLSearchParams(window.location.search).get("oidc") === "failed";
+  const { data: oidc } = useQuery({
+    queryKey: ["oidc"],
+    queryFn: () => read<{ enabled: boolean }>("/auth/oidc"),
+    retry: false,
+  });
+  const [error, setError] = useState<string | undefined>(
+    failed ? "OpenID Connect sign-in failed. Try again with another account or contact your administrator." : undefined,
+  );
   const [isSubmitting, setSubmitting] = useState(false);
 
   async function submit(sent: FormEvent): Promise<void> {
@@ -84,6 +93,17 @@ export function SignIn(): ReactElement {
               <Button variant="primary" type="submit" disabled={isSubmitting}>
                 {isSubmitting ? "Signing in" : "Sign in"}
               </Button>
+              {oidc?.enabled && (
+                <Button
+                  type="button"
+                  disabled={isSubmitting}
+                  onClick={() => window.location.assign(
+                    "/api/v1/auth/oidc/start" + (failed ? "?prompt=login" : ""),
+                  )}
+                >
+                  Sign in with OpenID Connect
+                </Button>
+              )}
             </form>
             {error !== undefined && <Note error>{error}</Note>}
           </div>

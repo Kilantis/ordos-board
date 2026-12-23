@@ -293,3 +293,26 @@ func TestCreateIdentityValidatesRoles(t *testing.T) {
 		})
 	}
 }
+
+func TestOIDCRequiresAnEnabledLocalUser(t *testing.T) {
+	s := open(t)
+	administrator(t, s, "ana")
+	administrator(t, s, "remaining")
+	ctx := t.Context()
+	login, err := s.LoginOIDC(ctx, "ana", time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	caller, err := s.AuthenticateSession(ctx, login.Token, login.CSRF, true, time.Now())
+	if err != nil || caller.ID != "ana" || len(caller.Roles) != 1 || caller.Roles[0] != access.RoleAdmin {
+		t.Fatalf("unexpected local session: %+v, %v", caller, err)
+	}
+	if err := s.UpdateIdentity(ctx, access.Identity{ID: "ana", Kind: access.OfUser, Enabled: false}, "", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"ana", "unknown"} {
+		if _, err := s.LoginOIDC(ctx, id, time.Now()); !errors.Is(err, access.ErrCredentials) {
+			t.Errorf("OIDC login for %q: %v", id, err)
+		}
+	}
+}

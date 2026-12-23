@@ -30,7 +30,7 @@ import type {
 export type * from "./models";
 
 /** API adapters. Screen models live in models.ts; HTTP response types stay here. */
-import { ApiFailure, setCSRFToken, read, write } from "./http";
+import { ApiFailure, setCSRFToken, read, write, logoutLocation } from "./http";
 
 function sessionOf(body: SessionBody): Session {
   return {
@@ -658,9 +658,9 @@ export async function signIn(
 }
 
 /** Sign out, and forget the token that went with the session. */
-export async function signOut(): Promise<void> {
+export async function signOut(): Promise<string | null> {
   try {
-    await write("POST", "/auth/logout");
+    return await logoutLocation();
   } finally {
     setCSRFToken("");
   }

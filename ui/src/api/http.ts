@@ -174,6 +174,13 @@ export async function write<T>(
   return decodeResponse<T>(await send(path, { ...options, method }));
 }
 
+/** Read the optional browser destination after local session revocation. */
+export async function logoutLocation(): Promise<string | null> {
+  const response = await send("/auth/logout", { method: "POST" });
+  await decodeResponse<void>(response);
+  return response.headers.get("Location");
+}
+
 /** Cursor-paginated API response. */
 export interface Page<T> {
   items: T[];

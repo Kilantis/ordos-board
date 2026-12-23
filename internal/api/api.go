@@ -24,6 +24,7 @@ import (
 	"code.kilantis.com/ordos-board/internal/federation"
 	intentStore "code.kilantis.com/ordos-board/internal/intent/store"
 	notificationStore "code.kilantis.com/ordos-board/internal/notification/store"
+	"code.kilantis.com/ordos-board/internal/oidcclient"
 	proofStore "code.kilantis.com/ordos-board/internal/proof/store"
 )
 
@@ -47,6 +48,7 @@ type Component struct {
 
 // Options supplies the server’s stores, credentials, frontend and runtime dependencies.
 type Options struct {
+	OIDC *oidcclient.Client
 	// Guard authorizes callers against the origin the interface is served from.
 	Guard *access.Guard
 	// APIURL is that origin, and the audience a service account's assertion

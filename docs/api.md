@@ -7,6 +7,7 @@ All routes use `/api/v1`. The browser and integrations use the same API, with
 
 | Resource | Routes relative to `/api/v1` |
 | --- | --- |
+| OpenID Connect | `GET /auth/oidc` reports whether sign-in is enabled. `GET /auth/oidc/start` redirects to the provider (optional `prompt=login`). `GET /auth/oidc/callback` redirects to the board or to `/sign-in?oidc=failed`. |
 | Authentication | `POST /auth/login`, `GET /auth/me`, `POST /auth/logout`, `POST /auth/renew`, `PUT /auth/password`, `GET /auth/sessions`, `DELETE /auth/sessions/{session}`, `POST /auth/token` |
 | Intents | `GET`/`POST /intents`, `GET`/`PUT`/`PATCH /intents/{intent}` |
 | Intent lifecycle | `POST /intents/{intent}:close`, `:open`, `:transition`, `:reorder` |
@@ -39,6 +40,10 @@ latest run, including its steps, for each intent with a reported run.
 origin's root, outside `/api/v1`. Both are public: they are what a receiver of a
 [federation-authenticated call](security.md#outgoing-federation) reads to verify
 the token this board signed.
+
+After `POST /auth/logout` succeeds with HTTP 204, navigate the browser to
+the optional `Location` response header to complete provider logout. The
+local session has already been revoked.
 
 ## Permissions
 

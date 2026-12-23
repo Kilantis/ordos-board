@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { fireEvent, screen } from "@testing-library/react";
+import { respondOnce, start } from "../testing/server";
 import { opened } from "../testing/render";
 
 test("sign-in is outside the application layout", async () => {
@@ -37,4 +38,12 @@ test("a login need not be an email and is displayed after signing in", async () 
   expect(
     screen.getByRole("button", { name: "Account menu: tester@example.invalid" }),
   ).toBeDefined();
+});
+
+test("OpenID Connect keeps local sign-in available", async () => {
+  start();
+  respondOnce("GET", "/auth/oidc", 200, { enabled: true });
+  opened("/sign-in");
+  expect(await screen.findByRole("button", { name: /OpenID Connect/ })).toBeDefined();
+  expect(screen.getByRole("button", { name: "Sign in" })).toBeDefined();
 });

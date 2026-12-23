@@ -48,14 +48,15 @@ type signInInput struct {
 }
 
 type sessionOutput struct {
-	SetCookie    string `header:"Set-Cookie"`
-	CacheControl string `header:"Cache-Control"`
+	Cookies      []string `header:"Set-Cookie"`
+	CacheControl string   `header:"Cache-Control"`
 	Body         SessionBody
 }
 
 type signOutOutput struct {
-	SetCookie    string `header:"Set-Cookie"`
-	CacheControl string `header:"Cache-Control"`
+	Location     string   `header:"Location"`
+	Cookies      []string `header:"Set-Cookie"`
+	CacheControl string   `header:"Cache-Control"`
 }
 
 type exchangeInput struct {
@@ -99,6 +100,7 @@ type ownSessionsOutput struct {
 // mountPublic registers what a caller can reach before it is anybody: signing
 // in, exchanging an assertion, and the health check a monitor reads.
 func (s *Server) mountPublic(group huma.API) {
+	s.mountOIDC(group)
 	mountOpen(group, huma.Operation{
 		OperationID: "login", Method: http.MethodPost, Path: "/auth/login",
 		Summary: "Log in", MaxBodyBytes: 4096,
@@ -200,7 +202,11 @@ func (s *Server) signIn(ctx context.Context, in *signInInput) (*sessionOutput, e
 	if err != nil {
 		return nil, s.apiError(ctx, "sign in", err)
 	}
-	return sessionAnswer(login, accountOf(identity), permissions), nil
+	out := sessionAnswer(login, accountOf(identity), permissions)
+	if s.options.OIDC != nil {
+		out.Cookies = append(out.Cookies, oidcMode(""))
+	}
+	return out, nil
 }
 
 func (s *Server) readSession(ctx context.Context, _ *struct{}) (*struct {
@@ -240,7 +246,7 @@ func (s *Server) renewSession(ctx context.Context, _ *struct{}) (*sessionOutput,
 	return sessionAnswer(login, account, caller.Permissions), nil
 }
 
-func (s *Server) signOut(ctx context.Context, _ *struct{}) (*signOutOutput, error) {
+func (s *Server) signOut(ctx context.Context, in *logoutInput) (*signOutOutput, error) {
 	caller, found := CallerOf(ctx)
 	if !found || caller.AuthMethod != access.BySession {
 		return nil, NewError(Forbidden, "signing out needs a browser session")
@@ -248,7 +254,12 @@ func (s *Server) signOut(ctx context.Context, _ *struct{}) (*signOutOutput, erro
 	if err := s.options.Accounts.RevokeSession(ctx, caller.Session, caller.ID); err != nil {
 		return nil, s.apiError(ctx, "sign out", err)
 	}
-	return &signOutOutput{SetCookie: clearedCookie(), CacheControl: "no-store"}, nil
+	out := &signOutOutput{Cookies: []string{clearedCookie()}, CacheControl: "no-store"}
+	if in.Mode == "active" && s.options.OIDC != nil {
+		out.Cookies = append(out.Cookies, oidcMode("reauth"))
+		out.Location = s.options.OIDC.LogoutURL(ctx)
+	}
+	return out, nil
 }
 
 func (s *Server) changePassword(ctx context.Context, in *passwordInput) (*struct{}, error) {
@@ -274,18 +285,20 @@ func (s *Server) exchange(ctx context.Context, in *exchangeInput) (*exchangeOutp
 
 // sessionAnswer sets the session cookie and says who now holds it.
 func sessionAnswer(login access.Login, account Account, permissions []access.Permission) *sessionOutput {
+	cookie := browserCookie(login)
+	return &sessionOutput{
+		Cookies: []string{cookie}, CacheControl: "no-store",
+		Body: SessionBody{Account: account, Expires: login.Session.Expires, CSRF: login.CSRF, Permissions: permissions},
+	}
+}
+
+func browserCookie(login access.Login) string {
 	cookie := &http.Cookie{
 		Name: sessionCookie, Value: login.Token, Path: "/",
 		Secure: true, HttpOnly: true, SameSite: http.SameSiteStrictMode,
 		Expires: login.Session.Expires,
 	}
-	return &sessionOutput{
-		SetCookie: cookie.String(), CacheControl: "no-store",
-		Body: SessionBody{
-			Account: account, Expires: login.Session.Expires, CSRF: login.CSRF,
-			Permissions: permissions,
-		},
-	}
+	return cookie.String()
 }
 
 // clearedCookie removes the session cookie from the browser.

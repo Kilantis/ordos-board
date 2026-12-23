@@ -15,6 +15,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"code.kilantis.com/ordos-board/internal/db"
+	"code.kilantis.com/ordos-board/internal/oidcclient"
 	"code.kilantis.com/ordos-board/internal/storage"
 )
 
@@ -29,7 +30,7 @@ func readConfig(text []byte) (Settings, []FieldError) {
 		return Settings{}, reader.faults
 	}
 	fields := reader.fields(document, "", "a mapping of server settings",
-		"listen", "api-url", "https", "interface", "database", "store", "data-directory", "secrets-file", "initial-admin")
+		"listen", "api-url", "https", "interface", "database", "store", "data-directory", "secrets-file", "initial-admin", "oidc")
 
 	settings.DataDirectory = reader.text(fields["data-directory"], "data-directory", "a directory path")
 	if settings.DataDirectory == "" {
@@ -46,6 +47,7 @@ func readConfig(text []byte) (Settings, []FieldError) {
 
 	settings.Listen = reader.readListen(fields["listen"])
 	settings.APIURL = reader.apiURL(fields["api-url"])
+	settings.OIDC = reader.readOIDC(fields["oidc"], settings.APIURL)
 	settings.TLS = reader.tls(fields["https"])
 	if settings.TLS.Enabled && settings.APIURL != "" && strings.HasPrefix(settings.APIURL, "http://") {
 		reader.addError("api-url", "an https:// origin, because https is enabled", "an http:// origin")
@@ -101,7 +103,8 @@ func readSecrets(text []byte) (secrets, []FieldError) {
 	if !ok {
 		return secrets{}, reader.faults
 	}
-	fields := reader.fields(document, "", "a mapping of installation credentials", "store", "initial-password")
+	fields := reader.fields(document, "", "a mapping of installation credentials", "store", "initial-password", "oidc-client-secret")
+	credentials.oidcSecret = reader.text(fields["oidc-client-secret"], "oidc-client-secret", "a client secret")
 
 	credentials.initialPassword = reader.text(fields["initial-password"], "initial-password", "an initial password")
 	if store := fields["store"]; !blank(store) {
@@ -116,6 +119,7 @@ func readSecrets(text []byte) (secrets, []FieldError) {
 
 // secrets is what the protected file holds.
 type secrets struct {
+	oidcSecret      string
 	initialPassword string
 	accessKey       string
 	secretKey       string
@@ -471,4 +475,37 @@ func validCertificateHost(host string) bool {
 		}
 	}
 	return true
+}
+
+func (r *yamlReader) readOIDC(node *yaml.Node, origin string) *oidcclient.Config {
+	if blank(node) {
+		return nil
+	}
+	fields := r.fields(node, "oidc", "OIDC settings", "issuer", "client-id", "ca-file", "users")
+	c := &oidcclient.Config{
+		Issuer:   r.required(fields["issuer"], "oidc.issuer", "an HTTPS issuer"),
+		ClientID: r.required(fields["client-id"], "oidc.client-id", "a client identifier"),
+		CAFile:   r.text(fields["ca-file"], "oidc.ca-file", "a PEM file path"),
+		Users:    map[string]string{},
+	}
+	if !oidcclient.HTTPS(c.Issuer) {
+		r.addError("oidc.issuer", "an HTTPS issuer without query or fragment", "invalid issuer")
+	}
+	if !strings.HasPrefix(origin, "https://") {
+		r.addError("api-url", "an HTTPS origin for OIDC", "invalid origin")
+	}
+	users := fields["users"]
+	if blank(users) || users.Kind != yaml.MappingNode || len(users.Content) == 0 {
+		r.addError("oidc.users", "a nonempty subject to account mapping", "missing or invalid mapping")
+		return c
+	}
+	for i := 0; i < len(users.Content); i += 2 {
+		subject := users.Content[i].Value
+		if _, exists := c.Users[subject]; exists || subject == "" {
+			r.addError("oidc.users", "unique nonempty subjects", "invalid subject")
+			continue
+		}
+		c.Users[subject] = r.required(users.Content[i+1], field("oidc.users", subject), "a local user ID")
+	}
+	return c
 }

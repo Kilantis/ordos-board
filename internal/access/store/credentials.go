@@ -42,8 +42,17 @@ func (s *Store) Login(ctx context.Context, id, password string, now time.Time) (
 		return access.Login{}, access.ErrCredentials
 	}
 
+	return s.openBrowserSession(ctx, id, hash, now)
+}
+
+// LoginOIDC uses the local account selected by a verified issuer and subject.
+func (s *Store) LoginOIDC(ctx context.Context, id string, now time.Time) (access.Login, error) {
+	return s.openBrowserSession(ctx, id, nil, now)
+}
+
+func (s *Store) openBrowserSession(ctx context.Context, id string, verifiedHash []byte, now time.Time) (access.Login, error) {
 	login := newLogin(id, true, now, SessionLifetime)
-	err = s.database.Write(ctx, func(tx *sql.Tx) error {
+	err := s.database.Write(ctx, func(tx *sql.Tx) error {
 		// The account may have been disabled or its password changed between
 		// the check and this transaction; the credential must reflect what is
 		// stored now.
@@ -57,7 +66,7 @@ func (s *Store) Login(ctx context.Context, id, password string, now time.Time) (
 		if err != nil {
 			return err
 		}
-		if !stillEnabled || subtle.ConstantTimeCompare(hash, current) != 1 {
+		if !stillEnabled || (verifiedHash != nil && subtle.ConstantTimeCompare(verifiedHash, current) != 1) {
 			return access.ErrCredentials
 		}
 		return saveLogin(ctx, tx, login, "")

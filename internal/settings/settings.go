@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"code.kilantis.com/ordos-board/internal/db"
+	"code.kilantis.com/ordos-board/internal/oidcclient"
 	"code.kilantis.com/ordos-board/internal/storage"
 )
 
@@ -29,6 +30,7 @@ const (
 
 // Settings is a complete installation.
 type Settings struct {
+	OIDC            *oidcclient.Config
 	DataDirectory   string
 	SecretsFile     string
 	InitialAdmin    string
@@ -112,6 +114,12 @@ func read(config, secrets []byte) (Settings, error) {
 	settings, faults := readConfig(config)
 	credentials, more := readSecrets(secrets)
 	faults = append(faults, more...)
+	if settings.OIDC != nil {
+		if credentials.oidcSecret == "" {
+			faults = append(faults, FieldError{File: secretsFile, Field: "oidc-client-secret", Want: "a client secret when OIDC is enabled", Got: "nothing"})
+		}
+		settings.OIDC.Secret = credentials.oidcSecret
+	}
 	if len(faults) > 0 {
 		return Settings{}, &ValidationError{Fields: faults}
 	}

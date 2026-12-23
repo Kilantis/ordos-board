@@ -243,3 +243,25 @@ func TestAPIURLDiagnosticsHideCredentials(t *testing.T) {
 		}
 	}
 }
+
+func TestOIDCRequiresExplicitLocalAccountsAndSecret(t *testing.T) {
+	const provider = config + `
+oidc:
+  issuer: https://identity.example.net
+  client-id: ordos-board
+`
+	const mapping = "  users: {subject-1: ana}\n"
+	secret := []byte("oidc-client-secret: example-secret")
+	got, err := read([]byte(provider+mapping), secret)
+	if err != nil || got.OIDC == nil || got.OIDC.Users["subject-1"] != "ana" || got.OIDC.Secret != "example-secret" {
+		t.Fatalf("reading OIDC settings: %v", err)
+	}
+	for _, bad := range []string{provider, provider + "  users: {}\n", provider + "  users: {one: ana, one: ben}\n", strings.Replace(provider+mapping, "https://identity", "http://identity", 1)} {
+		if _, err := read([]byte(bad), secret); err == nil {
+			t.Error("invalid OIDC configuration accepted")
+		}
+	}
+	if _, err := read([]byte(provider+mapping), []byte(protected)); err == nil {
+		t.Error("missing secret accepted")
+	}
+}

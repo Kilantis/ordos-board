@@ -35,11 +35,13 @@ export function AccountMenu({ account }: { account?: string }) {
             label: "Sign out",
             onSelect: () => {
               void (async () => {
+                let location: string | null = null;
                 try {
-                  await signOut();
+                  location = await signOut();
                 } finally {
                   queryClient.clear();
-                  await go({ to: "/sign-in" });
+                  if (location) window.location.assign(location);
+                  else await go({ to: "/sign-in" });
                 }
               })();
             },

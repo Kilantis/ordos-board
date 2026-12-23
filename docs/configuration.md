@@ -30,6 +30,32 @@ backend. All relative paths use the process working directory, even if the
 configuration file is elsewhere. An S3 bucket must already exist. For S3, put `store.s3.access-key` and `store.s3.secret-key` in
 `secrets.yaml`.
 
+### OpenID Connect
+
+To enable browser sign-in, register a confidential client with an exact
+redirect URI of `api-url` followed by `/api/v1/auth/oidc/callback`. Both
+the public board origin and issuer must use HTTPS. Configure the provider
+to accept client authentication with HTTP Basic and PKCE S256. Add the
+following block to `config.yaml` and put `oidc-client-secret` in the secrets file.
+
+```yaml
+oidc:
+  issuer: https://identity.example.net
+  client-id: ordos-board
+  ca-file: identity-ca.pem
+  users:
+    "c13287c7-c22e-4619-bf63-02b314616481": alice
+```
+
+For [RP-Initiated Logout](https://openid.net/specs/openid-connect-rpinitiated-1_0.html),
+register the exact HTTPS `api-url` followed by `/sign-in` as a post-logout
+redirect URI. The provider must accept `client_id` without `id_token_hint`.
+
+Omit `ca-file` for system trust. Each key in `users` is the exact subject
+(`sub`) from this issuer. Create the corresponding local user and assign
+roles in the board before sign-in. Omit the entire `oidc` block for local
+sign-in only. Restart the board after changing these files.
+
 ### Multiple listen addresses
 
 To listen on both loopback and a VPN interface:

@@ -307,3 +307,24 @@ func TestASessionSaysWhatTheCallerMayDo(t *testing.T) {
 		body: map[string]any{"title": "No"}}), http.StatusForbidden,
 		"a reader writing an intent")
 }
+
+func TestOIDCDisabledDoesNotOpenASession(t *testing.T) {
+	board := serve(t)
+	status := board.anonymous(t, request{method: http.MethodGet, path: "/auth/oidc"})
+	mustStatus(t, status, http.StatusOK, "checking OIDC availability")
+	var body struct {
+		Enabled *bool `json:"enabled"`
+	}
+	status.into(t, &body)
+	if body.Enabled == nil || *body.Enabled {
+		t.Fatal("expected OIDC to be disabled")
+	}
+	board.server.Client().CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	for _, path := range []string{"/auth/oidc/start", "/auth/oidc/callback?code=example&state=unknown&session_state=x"} {
+		answer := board.anonymous(t, request{method: http.MethodGet, path: path})
+		mustStatus(t, answer, http.StatusSeeOther, "rejecting OIDC sign-in")
+		if answer.header.Get("Location") != "/sign-in?oidc=failed" || len(answer.cookies) != 0 {
+			t.Errorf("unexpected redirect or cookie for %s", path)
+		}
+	}
+}
