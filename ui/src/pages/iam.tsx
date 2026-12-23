@@ -5,7 +5,8 @@ import type { ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { PageActions } from "../shell/page-actions";
 import { PageFrame } from "../parts/page-frame";
-import { roles, type BoardRole, type RoleInfo } from "../api/configuration";
+import { roles, type BoardRole, type RoleSummary } from "../api/configuration";
+import { useAllowed } from "../shell/permissions";
 import "./iam.css";
 
 // Only the four builtin roles get a friendlier display label; a custom
@@ -26,7 +27,17 @@ export function roleLabel(role: BoardRole): string {
 
 /** Builtin roles and any custom roles this board has defined. */
 export function useRoleCatalog() {
-  return useQuery({ queryKey: ["roles"], queryFn: roles });
+  const allowed = useAllowed()("list-roles") === true;
+  const catalog = useQuery({
+    queryKey: ["roles"],
+    queryFn: roles,
+    enabled: allowed,
+  });
+  return {
+    data: allowed ? catalog.data : undefined,
+    isError: catalog.isError,
+    isPending: catalog.isPending,
+  };
 }
 
 /** How a set of roles reads: each name joined, or "No role" when empty. */
@@ -52,9 +63,9 @@ export function RoleMultiSelect({
   const missing = values.filter(
     (role) => !known.some((one) => one.name === role),
   );
-  const options: RoleInfo[] = [
+  const options: RoleSummary[] = [
     ...known,
-    ...missing.map((role) => ({ name: role, builtin: false, permissions: [] })),
+    ...missing.map((role) => ({ name: role, builtin: false })),
   ];
   return (
     <RoleSelect

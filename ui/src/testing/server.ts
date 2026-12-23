@@ -86,6 +86,8 @@ const everyPermission = [
   "iam.serviceAccounts.delete",
   "iam.serviceAccounts.keys.create",
   "iam.serviceAccounts.keys.delete",
+  "iam.roles.list",
+  "iam.roles.get",
   "iam.roles.update",
   "iam.roles.delete",
   "federations.list",
@@ -239,8 +241,7 @@ interface Board {
 
 let board: Board | undefined;
 let nextResponse:
-  | { method: string; path: string; status: number; body: unknown }
-  | undefined;
+  { method: string; path: string; status: number; body: unknown } | undefined;
 
 /** Supply a server response for one UI interaction, without reproducing the server rule. */
 export function respondOnce(
@@ -869,7 +870,8 @@ function topicBody(topic: Board["topics"][number]): Record<string, unknown> {
     archived: topic.archived,
     comments: topic.messages.length,
     unread: topic.messages.filter(
-      (message) => message.who !== "you" &&
+      (message) =>
+        message.who !== "you" &&
         message.at > (testBoard().readThrough[`topic:${topic.id}`] ?? ""),
     ).length,
     created: topic.updated,
@@ -1633,7 +1635,16 @@ const routes: Record<string, (request: TestRequest) => Response> = {
     return jsonResponse(null, 204);
   },
 
-  "GET /iam/roles": () => jsonResponse(roleCatalog()),
+  "GET /iam/roles": () =>
+    jsonResponse(roleCatalog().map(({ name, builtin }) => ({ name, builtin }))),
+
+  "GET /iam/roles/{id}": (request) => {
+    const name = pathID(request, 2);
+    const found = roleCatalog().find((one) => one.name === name);
+    return found
+      ? jsonResponse(found)
+      : errorResponse("NOT_FOUND", "no such role", 404);
+  },
 
   "PUT /iam/roles/{id}": (request) => {
     const name = pathID(request, 2);

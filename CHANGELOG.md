@@ -18,6 +18,13 @@ No version has been released yet.
 
 ### Changed
 
+- `GET /iam/roles` now requires `iam.roles.list` and returns only `name` and
+  `builtin` for each role. To read permissions, use `GET /iam/roles/{name}`
+  with `iam.roles.get`. Readers, editors and administrators have both
+  permissions. Integrations have neither.
+- On upgrade, custom roles with `iam.bindings.update` gain `iam.roles.list`.
+  Those with `iam.roles.update` or `iam.roles.delete` gain both read permissions.
+  Grant other custom roles the read permissions they need.
 - Review custom roles before upgrading. A role that could only revoke a
   principal's assignments can now grant roles and replace all assignments
   with `iam.bindings.update`, subject to the caller's grant limits. A role

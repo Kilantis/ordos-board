@@ -17,27 +17,27 @@ import { useAllowed } from "../shell/permissions";
 import {
   deleteRole,
   permissions,
+  role as readRole,
   saveRole,
   type PermissionInfo,
   type RoleInfo,
+  type RoleSummary,
 } from "../api/configuration";
 
 export function Roles() {
   const catalog = useRoleCatalog();
   const can = useAllowed();
-  const mayCreate = can("save-role") === true;
   const mayUpdate = can("save-role") === true;
   const mayDelete = can("delete-role") === true;
+  const mayRead = can("get-role") === true;
   const { busy, notice, error, run } = useAccountAction([["roles"]]);
   const [adding, setAdding] = useState(false);
   const [viewing, setViewing] = useState<string>();
-  const [editing, setEditing] = useState<string>();
-  const allRoles = catalog.data ?? [];
-  const roleList = allRoles;
-  const viewingRole = allRoles.find((one) => one.name === viewing);
-  const editingRole = allRoles.find((one) => one.name === editing);
+  const [editingRole, setEditingRole] = useState<RoleInfo>();
+  const roleList = catalog.data ?? [];
+  const viewingRole = roleList.find((one) => one.name === viewing);
 
-  function remove(role: RoleInfo) {
+  function remove(role: RoleSummary) {
     if (!window.confirm(`Delete the role ${roleLabel(role.name)}?`)) return;
     void run("delete the role", async () => {
       await deleteRole(role.name);
@@ -51,12 +51,14 @@ export function Roles() {
       view="roles"
       title="Roles"
       related={
-        <Link className="ds-button ds-button--quiet" to="/iam/assignments">
-          Assign roles
-        </Link>
+        can("list-iam-bindings") === true && (
+          <Link className="ds-button ds-button--quiet" to="/iam/assignments">
+            Assign roles
+          </Link>
+        )
       }
       action={
-        mayCreate && (
+        mayUpdate && (
           <div className="iam-actions">
             <Button
               variant="quiet"
@@ -77,26 +79,23 @@ export function Roles() {
           {
             key: "name",
             header: "Role",
-            cell: (role) => (
-              <button
-                type="button"
-                className="user-name"
-                onClick={() => setViewing(role.name)}
-              >
-                {roleLabel(role.name)}
-              </button>
-            ),
+            cell: (role) =>
+              mayRead ? (
+                <button
+                  type="button"
+                  className="user-name"
+                  onClick={() => setViewing(role.name)}
+                >
+                  {roleLabel(role.name)}
+                </button>
+              ) : (
+                roleLabel(role.name)
+              ),
           },
           {
             key: "kind",
             header: "Kind",
             cell: (role) => (role.builtin ? "Builtin" : "Custom"),
-          },
-          {
-            key: "permissions",
-            header: "Permissions",
-            cell: (role) =>
-              `${role.permissions.length} permission${role.permissions.length === 1 ? "" : "s"}`,
           },
         ]}
       />
@@ -106,7 +105,7 @@ export function Roles() {
         </p>
       )}
 
-      {mayCreate && adding && (
+      {mayUpdate && adding && (
         <RoleEditor
           error={error}
           busy={busy}
@@ -120,32 +119,32 @@ export function Roles() {
           }
         />
       )}
-      {viewingRole && (
+      {mayRead && viewingRole && (
         <RoleDetail
-          role={viewingRole}
+          summary={viewingRole}
           mayUpdate={mayUpdate}
           mayDelete={mayDelete}
           error={error}
           busy={busy}
           onClose={() => setViewing(undefined)}
-          onEdit={() => {
-            setEditing(viewingRole.name);
+          onEdit={(role) => {
+            setEditingRole(role);
             setViewing(undefined);
           }}
           onDelete={() => remove(viewingRole)}
         />
       )}
-      {mayUpdate && editingRole && (
+      {mayRead && mayUpdate && editingRole && (
         <RoleEditor
           key={editingRole.name}
           existing={editingRole}
           error={error}
           busy={busy}
-          onClose={() => setEditing(undefined)}
+          onClose={() => setEditingRole(undefined)}
           save={(name, selected) =>
             void run("save the role", async () => {
               await saveRole(name, selected);
-              setEditing(undefined);
+              setEditingRole(undefined);
               return `${roleLabel(name)} was saved.`;
             })
           }
@@ -161,7 +160,7 @@ export function Roles() {
 }
 
 function RoleDetail({
-  role,
+  summary,
   mayUpdate,
   mayDelete,
   busy,
@@ -170,29 +169,73 @@ function RoleDetail({
   onEdit,
   onDelete,
 }: {
-  role: RoleInfo;
+  summary: RoleSummary;
   mayUpdate: boolean;
   mayDelete: boolean;
   busy: boolean;
   error: string;
   onClose: () => void;
-  onEdit: () => void;
+  onEdit: (role: RoleInfo) => void;
   onDelete: () => void;
 }) {
+  const opened = useQuery({
+    queryKey: ["roles", summary.name],
+    queryFn: () => readRole(summary.name),
+    staleTime: 0,
+  });
+  // Only a successful read since opening can seed the editor.
+  const role =
+    opened.isFetchedAfterMount && opened.isSuccess ? opened.data : undefined;
   const frame = useRef<HTMLDialogElement>(null);
   const [search, setSearch] = useState("");
   return (
     <Drawer
       frame={frame}
-      title={roleLabel(role.name)}
+      title={roleLabel(summary.name)}
       error={error}
       busy={busy}
       dirty={false}
       onClose={onClose}
     >
       <p className="drawer-caption">
-        {role.builtin ? "Builtin, read-only." : "Custom role."}
+        {summary.builtin ? "Builtin, read-only." : "Custom role."}
       </p>
+      {opened.isError && <p role="alert">Could not read this role.</p>}
+      {!role && !opened.isError && (
+        <p className="drawer-caption">Reading the role…</p>
+      )}
+      {role && (
+        <RolePermissions role={role} search={search} setSearch={setSearch} />
+      )}
+      {!summary.builtin && ((mayUpdate && role) || mayDelete) && (
+        <div className="drawer-actions">
+          {mayUpdate && role && (
+            <Button variant="quiet" onClick={() => onEdit(role)}>
+              Edit
+            </Button>
+          )}
+          {mayDelete && (
+            <Button variant="danger" disabled={busy} onClick={onDelete}>
+              Delete
+            </Button>
+          )}
+        </div>
+      )}
+    </Drawer>
+  );
+}
+
+function RolePermissions({
+  role,
+  search,
+  setSearch,
+}: {
+  role: RoleInfo;
+  search: string;
+  setSearch: (search: string) => void;
+}) {
+  return (
+    <>
       <label>
         Search permissions
         <input
@@ -221,21 +264,7 @@ function RoleDetail({
           <li className="iam-caption">This role grants no permission.</li>
         )}
       </ul>
-      {!role.builtin && (mayUpdate || mayDelete) && (
-        <div className="drawer-actions">
-          {mayUpdate && (
-            <Button variant="quiet" onClick={onEdit}>
-              Edit
-            </Button>
-          )}
-          {mayDelete && (
-            <Button variant="danger" disabled={busy} onClick={onDelete}>
-              Delete
-            </Button>
-          )}
-        </div>
-      )}
-    </Drawer>
+    </>
   );
 }
 

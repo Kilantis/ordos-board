@@ -9,6 +9,7 @@ import {
   createFederation,
   createServiceAccount,
   readFederation,
+  saveRole,
   updateFederation,
   createUser,
   federations,
@@ -371,7 +372,7 @@ test("a custom role can be edited and deleted from its permissions drawer", asyn
   const detail = within(
     await screen.findByRole("dialog", { name: "release-approver" }),
   );
-  fireEvent.click(detail.getByRole("button", { name: "Edit" }));
+  fireEvent.click(await detail.findByRole("button", { name: "Edit" }));
   const editing = within(
     await screen.findByRole("dialog", { name: "Edit release-approver" }),
   );
@@ -746,8 +747,9 @@ test("saving a user's name does not overwrite an unseen access change", async ()
   // Do not refresh the list: the PATCH must omit the untouched access field.
   fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
   await screen.findByText("concurrent-user updated.");
-  expect((await users()).find((one) => one.login === "concurrent-user"))
-    .toMatchObject({ name: "My edited name", enabled: false });
+  expect(
+    (await users()).find((one) => one.login === "concurrent-user"),
+  ).toMatchObject({ name: "My edited name", enabled: false });
 });
 
 test.each([
@@ -755,21 +757,27 @@ test.each([
   ["Remove", "Remove", "iam.users.delete"],
   ["Sessions of", "Sessions ·", "iam.users.sessions.list"],
   ["Reset password of", "Reset password ·", "iam.users.resetPassword"],
-])("%s panel is unavailable when permission is revoked", async (action, title, permission) => {
-  await createUser("permission-user", "a long enough password");
-  allows("iam.users.list", permission);
-  opened("/iam/users");
-  await userAction("permission-user", `${action} permission-user`);
-  await screen.findByRole("dialog", { name: `${title} permission-user` });
-  allows("iam.users.list");
-  await queryClient.invalidateQueries({ queryKey: ["session"] });
-  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-});
+])(
+  "%s panel is unavailable when permission is revoked",
+  async (action, title, permission) => {
+    await createUser("permission-user", "a long enough password");
+    allows("iam.users.list", permission);
+    opened("/iam/users");
+    await userAction("permission-user", `${action} permission-user`);
+    await screen.findByRole("dialog", { name: `${title} permission-user` });
+    allows("iam.users.list");
+    await queryClient.invalidateQueries({ queryKey: ["session"] });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  },
+);
 
 test("a pending federation audience is protected by the close guard", async () => {
   await createFederation({
-    id: "audience-draft", issuer: "https://issuer.example", audiences: [],
-    attributes: [], subject: { value: "{{sub}}" },
+    id: "audience-draft",
+    issuer: "https://issuer.example",
+    audiences: [],
+    attributes: [],
+    subject: { value: "{{sub}}" },
   });
   await editFederation("audience-draft");
   fireEvent.change(screen.getByRole("textbox", { name: "Add an audience" }), {
@@ -941,8 +949,11 @@ test("a panel hidden by a revoked permission does not hide the page's errors", a
 
 test("an audience typed but not added is saved with the federation", async () => {
   await createFederation({
-    id: "typed-audience", issuer: "https://issuer.example", audiences: [],
-    attributes: [], subject: { value: "{{sub}}" },
+    id: "typed-audience",
+    issuer: "https://issuer.example",
+    audiences: [],
+    attributes: [],
+    subject: { value: "{{sub}}" },
   });
   await editFederation("typed-audience");
   fireEvent.change(screen.getByRole("textbox", { name: "Add an audience" }), {
@@ -957,8 +968,11 @@ test("an audience typed but not added is saved with the federation", async () =>
 
 test("revoking the update permission returns a federation edit to the read-only view", async () => {
   await createFederation({
-    id: "revoked-edit", issuer: "https://issuer.example", audiences: [],
-    attributes: [], subject: { value: "{{sub}}" },
+    id: "revoked-edit",
+    issuer: "https://issuer.example",
+    audiences: [],
+    attributes: [],
+    subject: { value: "{{sub}}" },
   });
   allows("federations.list", "federations.get", "federations.update");
   await editFederation("revoked-edit");
@@ -968,7 +982,9 @@ test("revoking the update permission returns a federation edit to the read-only 
   allows("federations.list", "federations.get");
   await queryClient.invalidateQueries({ queryKey: ["session"] });
   await waitFor(() =>
-    expect(screen.queryByRole("button", { name: "Save federation" })).toBeNull(),
+    expect(
+      screen.queryByRole("button", { name: "Save federation" }),
+    ).toBeNull(),
   );
   const drawer = within(screen.getByRole("dialog", { name: "revoked-edit" }));
   expect(drawer.queryByRole("textbox", { name: "Federation name" })).toBeNull();
@@ -978,8 +994,11 @@ test("revoking the update permission returns a federation edit to the read-only 
 
 test("saving a federation another administrator changed meanwhile is refused", async () => {
   await createFederation({
-    id: "concurrent", issuer: "https://issuer.example", audiences: [],
-    attributes: [], subject: { value: "{{sub}}" },
+    id: "concurrent",
+    issuer: "https://issuer.example",
+    audiences: [],
+    attributes: [],
+    subject: { value: "{{sub}}" },
   });
   await editFederation("concurrent");
   fireEvent.change(screen.getByRole("textbox", { name: "Federation name" }), {
@@ -1005,4 +1024,79 @@ test("saving a federation another administrator changed meanwhile is refused", a
   expect(
     (await federations()).find((one) => one.id === "concurrent")?.name,
   ).toBe("Other administrator");
+});
+
+test("roles are named without their permissions unless one may be read", async () => {
+  allows("iam.roles.list");
+  opened("/iam/roles");
+  await screen.findByText("Reader");
+  expect(screen.queryByRole("button", { name: /^Reader\b/ })).toBeNull();
+  expect(screen.queryByText(/permissions?$/)).toBeNull();
+});
+
+test("assignments are not edited without the list of roles", async () => {
+  allows(
+    "iam.bindings.list",
+    "iam.bindings.get",
+    "iam.bindings.update",
+    "iam.users.list",
+  );
+  opened("/iam/assignments");
+  await waitFor(() =>
+    expect(screen.getAllByRole("row").length).toBeGreaterThan(1),
+  );
+  expect(
+    screen.queryByRole("button", { name: /Change the role for/ }),
+  ).toBeNull();
+  expect(
+    screen.queryByRole("button", { name: "Add role assignment" }),
+  ).toBeNull();
+  expect(screen.queryByRole("link", { name: "View permissions" })).toBeNull();
+});
+
+test("a failed role read cannot open an editor with cached permissions", async () => {
+  await saveRole("ops", ["runs.get"]);
+  queryClient.setQueryData(
+    ["roles", "ops"],
+    {
+      name: "ops",
+      builtin: false,
+      permissions: ["runs.get"],
+    },
+    { updatedAt: 1 },
+  );
+  respondOnce("GET", "/iam/roles/ops", 500, {
+    code: "INTERNAL",
+    message: "Role unavailable",
+  });
+  opened("/iam/roles");
+  fireEvent.click(await screen.findByRole("button", { name: "ops" }));
+  await screen.findByText("Could not read this role.");
+  expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+  expect(screen.queryByText("runs.get")).toBeNull();
+});
+
+test("losing role read access closes the role editor", async () => {
+  await saveRole("ops", ["runs.get"]);
+  opened("/iam/roles");
+  fireEvent.click(await screen.findByRole("button", { name: "ops" }));
+  await screen.findByText("runs.get");
+  fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+  await screen.findByRole("dialog", { name: "Edit ops" });
+  allows("iam.roles.list", "iam.roles.update");
+  await queryClient.invalidateQueries({ queryKey: ["session"] });
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+});
+
+test("losing the role list closes the assignment editor", async () => {
+  opened("/iam/assignments");
+  fireEvent.click(
+    await screen.findByRole("button", {
+      name: `Change the role for ${signedIn}`,
+    }),
+  );
+  await screen.findByRole("dialog", { name: "Edit access" });
+  allows("iam.bindings.list", "iam.bindings.update");
+  await queryClient.invalidateQueries({ queryKey: ["session"] });
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 });

@@ -58,10 +58,11 @@ an object's metadata or a service account's keys; changing it covers every
 operation that changes it, such as `iam.bindings.update` for one principal's
 roles, one role's principals or every assignment at once. Marking a collection
 as read uses the permission that lists it. Operations keep separate permissions
-when someone may need one without the other: listing and reading, as listing
-shows names but not contents; updating and deleting; an action and its inverse,
-such as `intents.close` and `intents.open`; listing and revoking sessions;
-creating and deleting keys; and resetting a password.
+when someone may need one without the other. For example, `iam.roles.list`
+returns each role's `name` and `builtin` flag. Reading its permissions requires
+`iam.roles.get`. Closing and reopening intents, listing and revoking sessions,
+and creating and deleting keys also have separate permissions. Password resets
+require their own permission.
 
 Permissions are granted through roles only. The contract names each
 operation's permission (`x-ordos-board-permission`), and `GET /iam/permissions`

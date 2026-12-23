@@ -164,7 +164,7 @@ composite-view checks happen in handlers.
 
 | Role | Access |
 | --- | --- |
-| `reader` | Read work, process, the filed proof, notifications and discussions |
+| `reader` | Read work, process, the filed proof, notifications, discussions and roles |
 | `editor` | Reader plus document edits (including dependencies), lifecycle and order changes, discussions, uploads and readable settings |
 | `admin` | Configuration and accounts, excluding comment update/delete |
 | `integration` | Publish and update intents; close them (not reopen); maintain roadmap order; file proofs; report runs; read process, notifications and files; read, create, update and delete comments |
@@ -184,14 +184,19 @@ filter on the ID or display name, applied before pagination.
 
 `PUT /iam/roles/{name}` replaces a custom role's `permissions`. Add
 `allowMissing=true` to create a missing role; otherwise it returns 404.
-`GET /iam/roles` lists builtin and custom roles, and `GET /iam/permissions`
-provides the permission catalog. Custom roles cannot use builtin names. Callers
-can grant only permissions they already have, including when editing a role.
-Permissions are resolved on every authenticated request, so assignment and role
-changes take effect on the next request. The API contract names the permission
-each operation requires (`x-ordos-board-permission`); the interface shows only
-the pages and actions whose operations the caller may call. `DELETE /iam/roles/{name}` rejects
-builtin roles and returns 409 if the role is still assigned.
+`GET /iam/roles` requires `iam.roles.list` and returns each role's `name` and
+`builtin` flag. `GET /iam/roles/{name}` requires `iam.roles.get` and includes
+the role's permissions. Readers, editors and administrators have both permissions.
+Integrations have neither. Any authenticated caller can read the permission
+catalog with `GET /iam/permissions`.
+
+Custom roles cannot use builtin names. Callers can grant only permissions they
+already have, including when editing a role. Permissions are resolved on every
+authenticated request, so assignment and role changes take effect on the next
+request. The API contract names the permission each operation requires
+(`x-ordos-board-permission`); the interface shows only the pages and actions
+whose operations the caller may call. `DELETE /iam/roles/{name}` rejects builtin
+roles and returns 409 if the role is still assigned.
 
 A binding identifies its principal as an account ID for a user, `sa:<name>` for
 a service account, or `fed:<federation-id>:<attribute>:<value>` for a federated
