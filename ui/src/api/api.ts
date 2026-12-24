@@ -23,7 +23,6 @@ import type {
   Intent,
   Verdict,
   Proof,
-  Credentials,
   Session,
   Thread,
 } from "./models";
@@ -642,19 +641,6 @@ export async function uploadFile(file: File): Promise<Attachment> {
     },
   );
   return { id: stored.id, name: stored.name, bytes: stored.bytes };
-}
-
-/** Sign in. The board sets the session cookie; this keeps the token with it. */
-export async function signIn(
-  credentials: Credentials,
-): Promise<ApiResult<Session>> {
-  return result(async () => {
-    const answered = await write<SessionBody>("POST", "/auth/login", {
-      body: { account: credentials.account, password: credentials.password },
-    });
-    setCSRFToken(answered.csrf);
-    return sessionOf(answered);
-  });
 }
 
 /** Sign out, and forget the token that went with the session. */

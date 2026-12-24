@@ -52,9 +52,10 @@ register the exact HTTPS `api-url` followed by `/sign-in` as a post-logout
 redirect URI. The provider must accept `client_id` without `id_token_hint`.
 
 Omit `ca-file` for system trust. Each key in `users` is the exact subject
-(`sub`) from this issuer. Create the corresponding local user and assign
-roles in the board before sign-in. Omit the entire `oidc` block for local
-sign-in only. Restart the board after changing these files.
+(`sub`) from this issuer. Create the corresponding local user and assign roles
+in the board before sign-in. Without `oidc`, the browser **Login** button is
+disabled. Local passwords remain valid for the API and CLI. Restart the board
+after changing these files.
 
 ### Multiple listen addresses
 

@@ -30,7 +30,7 @@ test("a signed-in user changes their own password from the top bar", async () =>
   });
   fireEvent.click(dialog.getByRole("button", { name: "Change password" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-  expect(await screen.findByRole("button", { name: "Sign in" })).toBeDefined();
+  expect(await screen.findByRole("button", { name: "Login" })).toBeDefined();
   expect(queryClient.getQueryData(["private-draft"])).toBeUndefined();
   expect(queryClient.getQueryData<{ ok: boolean }>(["session"])?.ok).not.toBe(true);
 });

@@ -229,12 +229,6 @@ export interface Proof extends SnapshotMetadata {
   recorded: string;
 }
 
-/** What somebody signs in with. */
-export interface Credentials {
-  account: string;
-  password: string;
-}
-
 /** Who is signed in, until when, and what they may do. */
 export interface Session {
   account: string;

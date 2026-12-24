@@ -77,8 +77,9 @@ curl --cacert data/tls/ca.pem https://localhost:8443/api/v1/health
 
 The certificate is signed by a root CA the board generated. Import
 `data/tls/ca.pem` into your browser's or system's trusted certificates, then
-open <https://localhost:8443>. Sign in as `admin` with the password from
-`secrets.yaml`.
+[configure OpenID Connect](configuration.md#openid-connect) and map a trusted
+subject to `admin`. Open <https://localhost:8443>, choose **Login** and sign
+in at the provider.
 
 ## 5. Create an intent
 

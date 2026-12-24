@@ -68,9 +68,10 @@ and the [Helm chart](../examples/helm/README.md).
 
 ## Users and roles
 
-Sign in as the initial administrator, change its password, and remove
-`initial-password` from `secrets.yaml`. Then add accounts in **IAM → Users** and
-assign roles in **IAM → Role assignments**, or with the CLI:
+Map a trusted [OIDC subject](configuration.md#openid-connect) to the initial
+administrator, change its local password, and remove `initial-password` from
+`secrets.yaml`. Then add accounts in **IAM → Users** and assign roles in **IAM →
+Role assignments**, or with the CLI:
 
 ```sh
 ordos-board login https://board.example.net --account admin

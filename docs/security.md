@@ -8,17 +8,18 @@ Passwords use bcrypt. `POST /auth/login` issues a 12-hour session in a
 /auth/logout` ends it. The server stores credential hashes. Browser writes
 require the configured Origin and `X-CSRF-Token` returned with the session.
 
-Optional [OpenID Connect](configuration.md#openid-connect) uses the authorization
-code flow with PKCE. The board binds each request to a five-minute browser
-transaction and verifies state, issuer, signature, audience, expiry and nonce.
-Only a mapped subject with an enabled local user can open a session. The board
-uses its own roles and groups and creates no account on sign-in. Local password
-sign-in remains available. After OIDC sign-in, browser logout revokes the
-board session and visits the provider's advertised `end_session_endpoint`
-when available. The board sends its client ID and registered return URI
-without retaining ID tokens. Confirm logout at the provider to end SSO.
-A host-only cookie requests `prompt=login` on the next attempt even if the
-confirmation was interrupted. Other applications keep their local sessions.
+Browser sign-in through [OpenID Connect](configuration.md#openid-connect) uses
+the authorization code flow with PKCE. The board binds each request to a
+five-minute browser transaction and verifies state, issuer, signature, audience,
+expiry and nonce. Only a mapped subject with an enabled local user can open a
+session. The board uses its own roles and groups and creates no account on
+sign-in. Local passwords remain available through the API and CLI. After OIDC
+sign-in, browser logout revokes the board session and visits the provider's
+advertised `end_session_endpoint` when available. The board sends its client ID
+and registered return URI without retaining ID tokens. Confirm logout at the
+provider to end SSO. A host-only cookie requests `prompt=login` on the next
+attempt even if the confirmation was interrupted. Other applications keep their
+local sessions.
 
 Removing a mapping stops future sign-ins. Revoke existing sessions
 separately when withdrawing access.
