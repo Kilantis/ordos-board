@@ -24,6 +24,8 @@ import {
   type RoleSummary,
 } from "../api/configuration";
 
+type LoadedRole = Awaited<ReturnType<typeof readRole>>;
+
 export function Roles() {
   const catalog = useRoleCatalog();
   const can = useAllowed();
@@ -33,14 +35,14 @@ export function Roles() {
   const { busy, notice, error, run } = useAccountAction([["roles"]]);
   const [adding, setAdding] = useState(false);
   const [viewing, setViewing] = useState<string>();
-  const [editingRole, setEditingRole] = useState<RoleInfo>();
+  const [editingRole, setEditingRole] = useState<LoadedRole>();
   const roleList = catalog.data ?? [];
   const viewingRole = roleList.find((one) => one.name === viewing);
 
-  function remove(role: RoleSummary) {
+  function remove(role: LoadedRole) {
     if (!window.confirm(`Delete the role ${roleLabel(role.name)}?`)) return;
     void run("delete the role", async () => {
-      await deleteRole(role.name);
+      await deleteRole(role.name, role.etag);
       setViewing(undefined);
       return `${roleLabel(role.name)} was deleted.`;
     });
@@ -131,7 +133,7 @@ export function Roles() {
             setEditingRole(role);
             setViewing(undefined);
           }}
-          onDelete={() => remove(viewingRole)}
+          onDelete={remove}
         />
       )}
       {mayRead && mayUpdate && editingRole && (
@@ -143,7 +145,7 @@ export function Roles() {
           onClose={() => setEditingRole(undefined)}
           save={(name, selected) =>
             void run("save the role", async () => {
-              await saveRole(name, selected);
+              await saveRole(name, selected, editingRole.etag);
               setEditingRole(undefined);
               return `${roleLabel(name)} was saved.`;
             })
@@ -175,8 +177,8 @@ function RoleDetail({
   busy: boolean;
   error: string;
   onClose: () => void;
-  onEdit: (role: RoleInfo) => void;
-  onDelete: () => void;
+  onEdit: (role: LoadedRole) => void;
+  onDelete: (role: LoadedRole) => void;
 }) {
   const opened = useQuery({
     queryKey: ["roles", summary.name],
@@ -214,8 +216,8 @@ function RoleDetail({
               Edit
             </Button>
           )}
-          {mayDelete && (
-            <Button variant="danger" disabled={busy} onClick={onDelete}>
+          {mayDelete && role && (
+            <Button variant="danger" disabled={busy} onClick={() => onDelete(role)}>
               Delete
             </Button>
           )}

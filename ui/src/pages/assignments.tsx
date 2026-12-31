@@ -260,9 +260,9 @@ export function Assignments() {
           onClose={() => setAdding(false)}
           add={(principal, roles) =>
             void run("create the binding", async () => {
-              await grantPrincipalRoles(principal, roles);
+              const saved = await grantPrincipalRoles(principal, roles);
               setAdding(false);
-              return `${principal} now holds ${roles.length ? rolesLabel(roles) : "no role"}.`;
+              return `${principal} now holds ${rolesLabel(saved.roles)}.`;
             })
           }
         />
@@ -389,12 +389,13 @@ function AddBinding({
   const chosen = (federationList.data ?? []).find(
     (one: Federation) => one.id === federationID,
   );
+  const reserved = /^(sa|fed):/.test(id.trim());
   const principal =
     kind === "federation"
       ? federationID && attribute && value
         ? principalString("federation", federationID, { attribute, value })
         : ""
-      : id.trim()
+      : id.trim() && !reserved
         ? principalString(kind, id.trim())
         : "";
   const dirty =
@@ -414,7 +415,7 @@ function AddBinding({
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          if (principal) add(principal, roles);
+          if (principal && roles.length) add(principal, roles);
         }}
       >
         <fieldset disabled={busy}>
@@ -429,7 +430,7 @@ function AddBinding({
             >
               <option value="user">User</option>
               <option value="service">Service account</option>
-              <option value="federation">Federation</option>
+              {mayReadFederations && <option value="federation">Federation</option>}
             </select>
           </label>
           {kind === "federation" ? (
@@ -439,7 +440,11 @@ function AddBinding({
                 <select
                   aria-label="Federation"
                   value={federationID}
-                  onChange={(event) => setFederationID(event.target.value)}
+                  onChange={(event) => {
+                    setFederationID(event.target.value);
+                    setAttribute("");
+                    setValue("");
+                  }}
                 >
                   <option value="">Choose a federation</option>
                   {(federationList.data ?? []).map((one: Federation) => (
@@ -492,6 +497,7 @@ function AddBinding({
                 value={id}
                 onChange={(event) => setId(event.target.value)}
               />
+              {reserved && <span role="alert">Choose the principal kind and enter the ID without a prefix.</span>}
             </label>
           )}
           <RoleMultiSelect
@@ -503,7 +509,7 @@ function AddBinding({
             <Button
               variant="primary"
               type="submit"
-              disabled={busy || !principal}
+              disabled={busy || !principal || !roles.length}
             >
               {busy ? "Adding…" : "Add role assignment"}
             </Button>

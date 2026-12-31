@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"code.kilantis.com/ordos-board/internal/db"
 	"code.kilantis.com/ordos-board/internal/notification"
@@ -44,7 +45,11 @@ func New(database *db.Database) *Store { return &Store{database: database} }
 // webhook is configured to receive it.
 func (s *Store) Record(ctx context.Context, kind, intent, summary string, now time.Time) (notification.Notification, error) {
 	if len(summary) > notification.MaxSummaryBytes {
-		summary = summary[:notification.MaxSummaryBytes]
+		end := notification.MaxSummaryBytes
+		for end > 0 && !utf8.RuneStart(summary[end]) {
+			end--
+		}
+		summary = summary[:end]
 	}
 	one := notification.Notification{
 		ID: db.NewID("n", now), Kind: kind, Intent: intent, Summary: summary, At: now.UTC(),

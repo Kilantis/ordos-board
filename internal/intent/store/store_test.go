@@ -38,6 +38,12 @@ func open(t *testing.T) *store.Store {
 	return store.New(database)
 }
 
+// edit writes the document fields of one.
+func edit(t *testing.T, s *store.Store, one intent.Intent, now time.Time) (intent.Intent, error) {
+	t.Helper()
+	return s.Edit(t.Context(), one.ID, "", func(stored *intent.Intent) { *stored = one }, nil, now)
+}
+
 // written is an intent as ordos publishes it, with the document sections the
 // roadmap reads criteria and open questions from.
 func written(id, title string) intent.Intent {
@@ -148,7 +154,7 @@ func TestUpdateChangesTheDocumentAndNothingElse(t *testing.T) {
 	changed := written("ORD-42", "Carry the storage over, with its tests")
 	changed.State = "released"
 	changed.Short = "a better introduction"
-	updated, err := s.Update(t.Context(), changed, time.Now())
+	updated, err := edit(t, s, changed, time.Now())
 	if err != nil {
 		t.Fatalf("updating the intent: %v", err)
 	}
@@ -165,7 +171,7 @@ func TestUpdateChangesTheDocumentAndNothingElse(t *testing.T) {
 	if len(order) != 2 || order[0] != "ORD-43" {
 		t.Errorf("updating a document changed the order to %v", order)
 	}
-	if _, err := s.Update(t.Context(), written("ORD-99", "Absent"), time.Now()); !errors.Is(err, store.ErrNoIntent) {
+	if _, err := edit(t, s, written("ORD-99", "Absent"), time.Now()); !errors.Is(err, store.ErrNoIntent) {
 		t.Errorf("updating an absent intent: got %v, want not found", err)
 	}
 }
@@ -183,7 +189,7 @@ func TestClosedIntentRequiresExplicitReopening(t *testing.T) {
 	}
 	// A writer that read before closure must not overwrite the closed document.
 	one.Title = "Stale edit"
-	if _, err := s.Update(ctx, one, time.Now()); !errors.Is(err, store.ErrClosed) {
+	if _, err := edit(t, s, one, time.Now()); !errors.Is(err, store.ErrClosed) {
 		t.Fatalf("stale write: %v", err)
 	}
 	if err := s.DeleteDependency(ctx, one.ID, "ordos-other"); !errors.Is(err, store.ErrClosed) {
@@ -199,7 +205,7 @@ func TestClosedIntentRequiresExplicitReopening(t *testing.T) {
 	if err != nil || reopened.Title != "Original" || reopened.Closed || reopened.State != "written" {
 		t.Fatalf("reopen: %+v %v", reopened, err)
 	}
-	if _, err := s.Update(ctx, one, time.Now()); err != nil {
+	if _, err := edit(t, s, one, time.Now()); err != nil {
 		t.Fatalf("edit reopened: %v", err)
 	}
 	if reopened, err := s.Open(ctx, one.ID, time.Now()); err != nil || reopened.Closed {
@@ -251,7 +257,7 @@ func TestDocumentSizeCountsTheTextAsWritten(t *testing.T) {
 	for range 20 {
 		one.Document = append(one.Document, intent.Section{Title: "more", Body: strings.Repeat("x", 3900)})
 	}
-	_, err = s.Update(t.Context(), one, time.Now())
+	_, err = edit(t, s, one, time.Now())
 	var refusal *validate.Errors
 	if !errors.As(err, &refusal) || refusal.Fields[0].Field != "document" {
 		t.Fatalf("an oversized document gave %v, want a refusal of the document field", err)

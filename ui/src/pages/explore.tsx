@@ -54,6 +54,7 @@ function Empty({ children }: { children: ReactNode }): ReactElement {
 }
 
 function ActivityBrowse(): ReactElement {
+  const mayOpen = useAllowed()("get-intent");
   const [size, setSize] = useState(20);
   const pagination = usePageCursor({ size });
   const query = { cursor: pagination.cursor, size };
@@ -78,7 +79,8 @@ function ActivityBrowse(): ReactElement {
               <time dateTime={item.at}>{formatTime(item.at)}</time>
             </div>
             <p>{item.summary}</p>
-            {item.intent && (
+            {item.intent && !mayOpen && <span className="id">{item.intent}</span>}
+            {item.intent && mayOpen && (
               <Link
                 className="intent-link"
                 to="/intents/$intent"
@@ -216,7 +218,7 @@ function Execution({ one }: { one: Intent }): ReactElement {
   return (
     <>
       <PageHeader
-        back={
+        back={can("list-runs") &&
           <Link className="ds-button ds-button--quiet" to="/runs">
             ← Back to executions
           </Link>

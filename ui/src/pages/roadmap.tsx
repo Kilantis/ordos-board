@@ -1,17 +1,15 @@
-import { Plus } from "@kilantis/sienna/components/icons";
+import { AddIntentAction } from "../parts/add-intent-action";
 import { Checkbox } from "@kilantis/sienna/components/Checkbox";
 import { Menu } from "@kilantis/sienna/components/Menu";
 import { More } from "@kilantis/sienna/components/icons";
 import { Popover } from "@kilantis/sienna/components/Popover";
-import { Button } from "@kilantis/sienna/components/Button";
 import { errorMessage } from "../api/errors";
 import { FilterTags } from "../parts/filter-tags";
 import type { FilterFieldOption, FilterTag } from "../parts/filter-tags";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useMediaQuery } from "../shell/use-media-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { createIntent, roadmap, reorder } from "../api/api";
-import { PageActions } from "../shell/page-actions";
+import { roadmap, reorder } from "../api/api";
 import { useQueryClient } from "@tanstack/react-query";
 import { useApiQuery } from "../shell/queries";
 import { useAllowed } from "../shell/permissions";
@@ -22,7 +20,6 @@ import { Pipeline } from "../parts/pipeline";
 import { RoadmapConversation } from "./topics";
 import { formatRelativeDate } from "../format";
 import { DiscussionPanel } from "../parts/discussion-panel";
-import { Drawer } from "../parts/drawer";
 import "./roadmap.css";
 export interface RoadmapSearch {
   closed: boolean;
@@ -62,12 +59,9 @@ export function Roadmap({ search }: { search: RoadmapSearch }) {
   const [drag, setDrag] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [writing, setWriting] = useState(false);
-  const [title, setTitle] = useState("");
-  const [want, setWant] = useState("");
   const cache = useQueryClient();
   const can = useAllowed();
-  const mayWrite = can("create-intent") === true;
+  const mayOpen = can("get-intent") === true;
   const discussion = can("get-topic", "list-topic-comments") === true;
   const mayReorder = can("reorder-intent") === true;
   const set = (patch: Partial<RoadmapSearch>) =>
@@ -110,6 +104,7 @@ export function Roadmap({ search }: { search: RoadmapSearch }) {
   // included. Moving to the visible neighbour's position passes the hidden
   // intents between them; at a page edge the neighbour is on another page.
   function neighbourPosition(index: number, step: -1 | 1): number {
+    if ((step < 0 && index === 0 && page === 1) || (step > 0 && index === items.length - 1 && !next)) return -1;
     const neighbour = items[index + step];
     return neighbour ? neighbour.position : items[index].position + step;
   }
@@ -152,58 +147,14 @@ export function Roadmap({ search }: { search: RoadmapSearch }) {
       data-page="roadmap"
     >
       <div className="roadmap-main">
-        <PageActions>
-          {mayWrite && (
-            <Button
-              variant="quiet"
-              aria-expanded={writing}
-              onClick={() => {
-                setWriting(true);
-                if (compact) setChat(false);
-                setError("");
-              }}
-            >
-              <Plus /> Add intent
-            </Button>
+        <AddIntentAction onOpen={() => { if (compact) setChat(false); }}>
+          {can("get-process") && (
+            <Link className="ds-button ds-button--quiet" to="/intents"
+              search={{ query: search.query, pending: search.pending }}>
+              Board view
+            </Link>
           )}
-          <Link
-            className="ds-button ds-button--quiet"
-            to="/intents"
-            search={{
-              query: search.query,
-              pending: search.pending,
-            }}
-          >
-            Board view
-          </Link>
-        </PageActions>
-        {writing && (
-          <AddIntent
-            busy={busy}
-            title={title}
-            want={want}
-            error={error}
-            setTitle={setTitle}
-            setWant={setWant}
-            onClose={() => setWriting(false)}
-            add={() =>
-              void (async () => {
-                setBusy(true);
-                setError("");
-                const written = await createIntent(title, want);
-                setBusy(false);
-                if (!written.ok) {
-                  setError(errorMessage(written.error));
-                  return;
-                }
-                setTitle("");
-                setWant("");
-                setWriting(false);
-                await cache.invalidateQueries();
-              })()
-            }
-          />
-        )}
+        </AddIntentAction>
         <FilterTags
           label="Roadmap filters"
           fields={filterFields}
@@ -286,7 +237,7 @@ export function Roadmap({ search }: { search: RoadmapSearch }) {
                       void moveInOrder(drag, i.position);
                   }}
                   onClick={(e) => {
-                    if (!e.currentTarget.contains(e.target as Node)) return;
+                    if (!mayOpen || !e.currentTarget.contains(e.target as Node)) return;
                     if (!(e.target as HTMLElement).closest("a,button"))
                       void go({
                         to: "/intents/$intent",
@@ -303,7 +254,7 @@ export function Roadmap({ search }: { search: RoadmapSearch }) {
                           {
                             key: "up",
                             label: "Move up",
-                            disabled: !movable || i.position === 0,
+                            disabled: !movable || (index === 0 && page === 1),
                             onSelect: () =>
                               void moveInOrder(
                                 i.intent,
@@ -357,31 +308,26 @@ export function Roadmap({ search }: { search: RoadmapSearch }) {
                     )}
                   </td>
                   <td>
-                    <Link
-                      className="id"
-                      title={i.intent}
-                      to="/intents/$intent"
-                      params={{ intent: i.intent }}
-                    >
+                    <IntentLink allowed={mayOpen} intent={i.intent} className="id">
                       {i.intent}
-                    </Link>
+                    </IntentLink>
                   </td>
                   <td className="roadmap-title">
-                    <Link to="/intents/$intent" params={{ intent: i.intent }}>
+                    <IntentLink allowed={mayOpen} intent={i.intent}>
                       <strong>{i.title}</strong>
                       <span>{i.want}</span>
-                    </Link>
+                    </IntentLink>
                   </td>
                   <td>
-                    <Link to="/intents/$intent" params={{ intent: i.intent }}>
+                    <IntentLink allowed={mayOpen} intent={i.intent}>
                       <Pipeline
                         processDefinition={processDefinition}
                         state={i.state}
                       />
-                    </Link>
+                    </IntentLink>
                   </td>
                   <td className="roadmap-comments" data-present={i.pending}>
-                    <Link to="/intents/$intent" params={{ intent: i.intent }}>
+                    <IntentLink allowed={mayOpen} intent={i.intent}>
                       {i.pending ? (
                         <span
                           className="unread-flag"
@@ -393,7 +339,7 @@ export function Roadmap({ search }: { search: RoadmapSearch }) {
                       ) : (
                         <span className="muted">—</span>
                       )}
-                    </Link>
+                    </IntentLink>
                   </td>
                   <td className="roadmap-proof" data-present={i.proof}>
                     {i.proof && can("get-intent", "get-intent-proof") ? (
@@ -453,81 +399,12 @@ export function Roadmap({ search }: { search: RoadmapSearch }) {
   );
 }
 
-export function AddIntent({
-  busy,
-  title,
-  want,
-  error,
-  setTitle,
-  setWant,
-  onClose,
-  add,
-}: {
-  busy: boolean;
-  title: string;
-  want: string;
-  error: string;
-  setTitle: (value: string) => void;
-  setWant: (value: string) => void;
-  onClose: () => void;
-  add: () => void;
+export function IntentLink({ allowed, intent, className, children }: {
+  allowed: boolean;
+  intent: string;
+  className?: string;
+  children: ReactNode;
 }) {
-  const frame = useRef<HTMLDialogElement>(null);
-  const dirty = title !== "" || want !== "";
-  return (
-    <Drawer
-      frame={frame}
-      title="Add an intent"
-      busy={busy}
-      dirty={dirty}
-      onClose={onClose}
-    >
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          add();
-        }}
-      >
-        <fieldset disabled={busy}>
-          <label>
-            Title
-            <input
-              aria-label="New intent title"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-            />
-          </label>
-          <label>
-            What somebody wants
-            <input
-              aria-label="What somebody wants"
-              value={want}
-              onChange={(e) => setWant(e.target.value)}
-            />
-          </label>
-          {error !== "" && <p role="alert">{error}</p>}
-          <div className="drawer-actions">
-            <Button
-              variant="primary"
-              type="submit"
-              disabled={busy || !title.trim()}
-            >
-              {busy ? "Writing…" : "Add to the roadmap"}
-            </Button>
-            <Button
-              variant="quiet"
-              type="button"
-              onClick={() =>
-                frame.current?.dispatchEvent(
-                  new Event("cancel", { cancelable: true }),
-                )
-              }
-            >
-              Cancel
-            </Button>
-          </div>
-        </fieldset>
-      </form>
-    </Drawer>
-  );
+  if (!allowed) return <div className={className}>{children}</div>;
+  return <Link className={className} to="/intents/$intent" params={{ intent }}>{children}</Link>;
 }

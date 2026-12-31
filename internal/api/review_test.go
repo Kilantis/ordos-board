@@ -322,7 +322,7 @@ func TestCommentParentIsolation(t *testing.T) {
 		path: "/intents/ORD-1/comments/" + comment.ID}), http.StatusNoContent, "deleting it")
 }
 
-func TestAgentCanEditCommentsAndHumansCannot(t *testing.T) {
+func TestIntegrationCanEditIntentCommentsAndReaderCannot(t *testing.T) {
 	board := serve(t)
 	ana := board.account(t, "ana", access.RoleAdmin)
 	agent := board.program(t, "agent", access.RoleIntegration)

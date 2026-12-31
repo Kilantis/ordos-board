@@ -22,17 +22,14 @@ Login limits are global: at most two concurrent password checks, a burst of
 five and replenishment of one per second. Per-client network rate limiting
 belongs at the reverse proxy; ordos-board does not implement it.
 
-`ordos-board login <url>` signs the CLI itself in as a remote HTTPS client — a
-person's account and password, or `--credentials FILE` for a service
-account's downloaded key — and stores the resulting credential locally for
-`ordos-board user|service-account|role|permission|federation|iam-binding ...` to use
-against that server. `ordos-board logout` removes the local credential and
-attempts to revoke a browser session on the server. It still removes the local
-credential if the server cannot be reached. Service tokens are not revoked by
-logout; they expire after five minutes, or when their key is revoked.
-`logout --local` skips the server request. Starting the server
-(`ordos-board` with no command), `check` and `recover-admin` act on the local
-configuration and storage instead.
+`ordos-board login https://board.example.net --account admin` prompts for a
+password. Use `--credentials FILE` for a service account instead. Supply an
+origin without a path, query or embedded credentials.
+
+Remote commands use the saved credential. `ordos-board logout` attempts to
+revoke a browser session and removes the local credential even if the server
+is unreachable. `logout --local` skips the server request. Service tokens
+expire after five minutes or when their key is revoked.
 
 ## Service accounts
 
@@ -47,13 +44,15 @@ key, register the replacement, update the caller, then revoke the old key.
 Revoking it also invalidates tokens issued through it.
 
 ordos-board stores only incoming public keys. `POST /iam/serviceAccounts/{account}/keys`
-takes an explicit `mode`: `register` stores a caller-supplied `publicKey`;
-`generate` has the API generate a key pair and return the private key once,
-to the administrator's browser for download, or to a local file with
-`ordos-board service-account key generate ID KEY --output FILE`. Either way, that
-file is `ordos-board login --credentials FILE`'s input for signing in as the
-service account. A lost private key cannot be recovered. Outgoing webhook
-private keys are encrypted in SQLite with the installation
+accepts two modes. `register` stores a caller-supplied `publicKey`.
+`generate` creates a key pair on the server and returns the private key once
+for the browser to download.
+
+The CLI command `ordos-board service-account key generate ID KEY --output FILE`
+creates the pair locally, writes a new private file and registers only the
+public key. If registration fails, the file is removed. Use
+`ordos-board login --credentials FILE` to sign in. A lost private key cannot be
+recovered. Outgoing webhook private keys are encrypted in SQLite with the installation
 `data-directory/.encryption-key`, stored outside the database with owner-only access. Back up both.
 `POST /signingKey:rotate` generates a replacement outgoing key and activates
 it in one call; no restart is needed.
@@ -147,7 +146,11 @@ can make two identities render one value (`{{a}}{{b}}` matches `x`+`yz` and
 
 `ordos-board federation disable <id>` stops authenticating its
 tokens on the very next request; deleting a federation cascades its grants.
-Changing a federation also requires permission to grant its existing roles.
+Changing a federation requires permission to grant its existing roles.
+On creation, a federation defaults to enabled. On replacement, omitting
+`enabled` preserves its current state. The body ID must match the URL.
+Use HTTPS URLs without embedded credentials or fragments, an issuer without
+a query string, and at least one nonblank audience.
 The discovery document and JWKS are fetched bounded (5s, 64KB, no redirects,
 system roots plus the configured `--ca-bundle`) and cached up to 10 minutes,
 refreshing early — coalesced, rate-limited — only when a token's `kid` is not
@@ -167,7 +170,7 @@ composite-view checks happen in handlers.
 | `reader` | Read work, process, the filed proof, notifications, discussions and roles |
 | `editor` | Reader plus document edits (including dependencies), lifecycle and order changes, discussions, uploads and readable settings |
 | `admin` | Configuration and accounts, excluding comment update/delete |
-| `integration` | Publish and update intents; close them (not reopen); maintain roadmap order; file proofs; report runs; read process, notifications and files; read, create, update and delete comments |
+| `integration` | Publish and update intents; close them (not reopen); maintain roadmap order; file proofs; report runs; read process and notifications; read and upload files; read and create topic comments, and read, create, update and delete intent comments |
 
 The exact grants live in [role.go](../internal/access/role.go).
 States have no owner. Closure belongs to each intent. Closed intents reject
@@ -183,7 +186,18 @@ manage assignments. Account lists accept `name`, a case-insensitive substring
 filter on the ID or display name, applied before pagination.
 
 `PUT /iam/roles/{name}` replaces a custom role's `permissions`. Add
-`allowMissing=true` to create a missing role; otherwise it returns 404.
+`allowMissing=true` to create a missing role. To avoid replacing an existing
+role, also send `If-None-Match: *`. To refuse a role that changed since you read
+it, send the ETag returned by GET in the `If-Match` of the PUT or DELETE. A
+failed condition returns 412.
+
+`ordos-board role update` and `role delete` apply to the role as it is now. To
+refuse any other version than the one you reviewed, pass the `etag` from
+`ordos-board role show NAME` with `--etag`. The CLI requires at least one
+`--permission` for role creation or replacement and at least one `--role` for
+binding creation or replacement. Use
+`iam-binding delete` to revoke all roles from a principal.
+
 `GET /iam/roles` requires `iam.roles.list` and returns each role's `name` and
 `builtin` flag. `GET /iam/roles/{name}` requires `iam.roles.get` and includes
 the role's permissions. Readers, editors and administrators have both permissions.

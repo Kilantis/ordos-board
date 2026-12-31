@@ -15,6 +15,10 @@ No version has been released yet.
   denied message.
 - The contract names the permission of the read-marker routes
   (`POST .../notifications:markRead`, `POST /topics/{topic}/comments:markRead`).
+- Intents, roles and webhooks have an `etag`. `PUT` and `PATCH` of an intent,
+  and `PUT` and `DELETE` of a role or a webhook, accept it in `If-Match` and
+  return 412 when the data changed since. Without it, the change applies to the
+  data as it is.
 
 ### Changed
 
@@ -23,6 +27,8 @@ No version has been released yet.
   `builtin` for each role. To read permissions, use `GET /iam/roles/{name}`
   with `iam.roles.get`. Readers, editors and administrators have both
   permissions. Integrations have neither.
+- The builtin `integration` role can upload files (`objects.create`), such as the
+  screenshots of a proof.
 - On upgrade, custom roles with `iam.bindings.update` gain `iam.roles.list`.
   Those with `iam.roles.update` or `iam.roles.delete` gain both read permissions.
   Grant other custom roles the read permissions they need.
@@ -42,3 +48,5 @@ No version has been released yet.
     `iam.bindings.update`.
   - `intents.comments.get` and `topics.comments.get` become
     `intents.comments.list` and `topics.comments.list`.
+- Searching the messages of topics and reading their `preview` require
+  `topics.comments.list`.

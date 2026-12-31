@@ -7,7 +7,7 @@ import (
 )
 
 // FieldError describes one invalid field. Field uses a request path such as
-// "statuses[2].group".
+// "states[2].key".
 type FieldError struct {
 	Field string
 	Want  string
@@ -67,7 +67,7 @@ func Quote(value string) string {
 	return fmt.Sprintf("%q", value)
 }
 
-// At builds a field path such as "statuses[2].group".
+// At builds a field path such as "states[2].key".
 func At(parts ...string) string { return strings.Join(parts, ".") }
 
 // Index builds a field path element such as "states[2]".

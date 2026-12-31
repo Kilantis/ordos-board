@@ -11,17 +11,22 @@ import (
 
 // TopicPage searches titles and messages without loading every conversation.
 // The reserved roadmap discussion is excluded from this brainstorm screen.
-func (s *Store) TopicPage(ctx context.Context, archived bool, search string, after string, limit int) ([]discussion.Topic, string, error) {
+func (s *Store) TopicPage(ctx context.Context, archived, searchComments bool, search string, after string, limit int) ([]discussion.Topic, string, error) {
 	if limit < 1 || limit > MaxPage {
 		return nil, "", fmt.Errorf("field limit: invalid page size")
 	}
 	where := " WHERE t.archived = ? AND t.id <> 'roadmap'"
 	values := []any{archived}
 	if search != "" {
-		where += ` AND (instr(search_text(t.title), search_text(?)) > 0 OR EXISTS(
+		where += " AND (instr(search_text(t.title), search_text(?)) > 0"
+		values = append(values, search)
+		if searchComments {
+			where += ` OR EXISTS(
    SELECT 1 FROM comments c WHERE c.thread_about = 'topic' AND c.thread_id = t.id
-   AND instr(search_text(c.text), search_text(?)) > 0))`
-		values = append(values, search, search)
+   AND instr(search_text(c.text), search_text(?)) > 0)`
+			values = append(values, search)
+		}
+		where += ")"
 	}
 	next := ""
 	if after != "" {

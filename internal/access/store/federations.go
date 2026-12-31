@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
 	"slices"
 	"strings"
 	"time"
@@ -44,14 +45,23 @@ func checkFederation(f FederationInfo) error {
 	if err := access.CheckSlug("federation id", f.ID); err != nil {
 		return err
 	}
-	if !strings.HasPrefix(f.Issuer, "https://") {
+	validURL := func(raw string) bool {
+		u, err := url.Parse(raw)
+		return err == nil && u.Scheme == "https" && u.Hostname() != "" && u.User == nil && !strings.ContainsAny(raw, "# \t")
+	}
+	if !validURL(f.Issuer) || strings.Contains(f.Issuer, "?") {
 		return fmt.Errorf("%w: issuer must be an https URL", access.ErrInvalidIdentity)
 	}
-	if f.DiscoveryURL != "" && !strings.HasPrefix(f.DiscoveryURL, "https://") {
+	if f.DiscoveryURL != "" && !validURL(f.DiscoveryURL) {
 		return fmt.Errorf("%w: discovery url must be an https URL", access.ErrInvalidIdentity)
 	}
 	if len(f.Audiences) == 0 {
 		return fmt.Errorf("%w: at least one audience is required", access.ErrInvalidIdentity)
+	}
+	for _, audience := range f.Audiences {
+		if strings.TrimSpace(audience) == "" {
+			return fmt.Errorf("%w: an audience cannot be blank", access.ErrInvalidIdentity)
+		}
 	}
 	return f.Attributes.Check()
 }

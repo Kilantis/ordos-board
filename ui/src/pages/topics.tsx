@@ -1,3 +1,4 @@
+import { useStorageKey } from "../shell/queries";
 import {
   Preview,
   usePreviewFits,
@@ -64,9 +65,11 @@ export function Topics({ named }: { named?: string }) {
   const [deleting, setDeleting] = useState<string>();
   const deleteButton = useRef<HTMLButtonElement>(null);
   const [error, setError] = useState("");
+  const storageKey = useStorageKey();
+  const firstKey = storageKey("ordos-board-brainstorm-first");
   const [first, setFirst] = useState(() => {
     try {
-      return sessionStorage.getItem("ordos-board-brainstorm-first") ?? "";
+      return sessionStorage.getItem(firstKey) ?? "";
     } catch {
       return "";
     }
@@ -100,7 +103,7 @@ export function Topics({ named }: { named?: string }) {
       const topic = await startBrainstorm(first);
       setFirst("");
       try {
-        sessionStorage.removeItem("ordos-board-brainstorm-first");
+        sessionStorage.removeItem(firstKey);
       } catch {
         /* saved conversation remains usable */
       }
@@ -124,7 +127,7 @@ export function Topics({ named }: { named?: string }) {
       if (remove) {
         await deleteBrainstorm(selected.id);
         try {
-          sessionStorage.removeItem(`draft:topic:${selected.id}`);
+          sessionStorage.removeItem(storageKey(`draft:topic:${selected.id}`));
         } catch {
           /* continue deleting */
         }
@@ -250,7 +253,7 @@ export function Topics({ named }: { named?: string }) {
                         setFirst(e.target.value);
                         try {
                           sessionStorage.setItem(
-                            "ordos-board-brainstorm-first",
+                            firstKey,
                             e.target.value,
                           );
                         } catch {
@@ -427,6 +430,7 @@ function TopicConversation({ topic }: { topic: Topic }) {
   const mayRead = can("list-topic-comments") === true;
   return (
     <Conversation
+      key={topic.id}
       about="topics"
       thread={`topic:${topic.id}`}
       resourceID={topic.id}

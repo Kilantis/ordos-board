@@ -21,14 +21,10 @@ const (
 	// part in discussions. Changing the process itself belongs to RoleAdmin.
 	RoleEditor Role = "editor"
 
-	// RoleAdmin administers the project; comment editing and deletion remain agent permissions.
+	// RoleAdmin administers the project; editing and deleting comments require separate grants.
 	RoleAdmin Role = "admin"
 
-	// RoleIntegration is what ordos holds: it publishes documents, execution
-	// summaries and proofs, reports state changes and takes part in
-	// discussions. It administers no identity, so a stolen push credential
-	// cannot add an account. A person granted this role could do the same
-	// things, which is what keeps the authority reviewable.
+	// RoleIntegration publishes intents, runs and proofs without managing accounts.
 	RoleIntegration Role = "integration"
 )
 
@@ -85,7 +81,7 @@ var integrating = []Permission{
 	TopicsList, TopicsGet, TopicsUpdate,
 	TopicsCommentsList, TopicsCommentsCreate,
 	ProcessGet,
-	ObjectsGet,
+	ObjectsGet, ObjectsCreate,
 }
 
 // rolePermissions keeps each grant in one place. Reader and editor nest;
@@ -144,7 +140,7 @@ func Grants(roles []Role) []Permission {
 }
 
 // CheckCeiling limits grants to held permissions. Full administrators may also
-// grant the agent-only comment permissions without using them themselves.
+// grant comment update and delete permissions without using them themselves.
 func CheckCeiling(granted []Permission, wanted []Permission) error {
 	administrator := true
 	for _, permission := range administratorPermissions() {
@@ -157,7 +153,7 @@ func CheckCeiling(granted []Permission, wanted []Permission) error {
 		if slices.Contains(granted, want) {
 			continue
 		}
-		if administrator && agentOnlyComment(want) {
+		if administrator && editsOrDeletesComment(want) {
 			continue
 		}
 		return &PermissionError{Want: want}
@@ -165,9 +161,8 @@ func CheckCeiling(granted []Permission, wanted []Permission) error {
 	return nil
 }
 
-// agentOnlyComment identifies mutations reserved for automated callers,
-// including when the caller is an administrator.
-func agentOnlyComment(permission Permission) bool {
+// These permissions require an explicit grant even for administrators.
+func editsOrDeletesComment(permission Permission) bool {
 	switch permission {
 	case IntentsCommentsUpdate, IntentsCommentsDelete, TopicsCommentsUpdate, TopicsCommentsDelete:
 		return true
@@ -176,11 +171,10 @@ func agentOnlyComment(permission Permission) bool {
 	}
 }
 
-// Comment editing and deletion belong to the agent, including for administrators.
 func administratorPermissions() []Permission {
 	result := make([]Permission, 0, len(permissions))
 	for _, permission := range permissions {
-		if !agentOnlyComment(permission) {
+		if !editsOrDeletesComment(permission) {
 			result = append(result, permission)
 		}
 	}

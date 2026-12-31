@@ -1,7 +1,8 @@
 import { expect, test, vi } from "vitest";
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { opened } from "../testing/render";
-import { renewals, sessionEndsIn, start } from "../testing/server";
+import { renewals, respondOnce, sessionEndsIn, start } from "../testing/server";
+import { queryClient } from "./queries";
 
 // A session ends after a while. Nobody should be dropped in the middle of
 // writing something because of it.
@@ -30,7 +31,6 @@ test("an open page renews when its session reaches the renewal window", async ()
   try {
     // The timer was scheduled before fake timers; move the query's expiration
     // forward to schedule it under the controlled clock.
-    const { queryClient } = await import("./queries");
     await act(async () => {
       sessionEndsIn(1 + 5 / 3600);
       await queryClient.invalidateQueries({ queryKey: ["session"] });
@@ -43,4 +43,31 @@ test("an open page renews when its session reaches the renewal window", async ()
   } finally {
     vi.useRealTimers();
   }
+});
+
+test("only a refusal ends the session, any other failure keeps the page", async () => {
+  start();
+  opened("/intents/ORD-44");
+  fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+  fireEvent.change(screen.getByRole("textbox", { name: "Title" }), {
+    target: { value: "Local work" },
+  });
+  const poll = async () => {
+    await act(async () => {
+      await queryClient.invalidateQueries({ queryKey: ["session"] });
+    });
+  };
+
+  respondOnce("GET", "/auth/me", 502, "bad gateway");
+  await poll();
+  expect(
+    screen.getByRole<HTMLInputElement>("textbox", { name: "Title" }).value,
+  ).toBe("Local work");
+
+  respondOnce("GET", "/auth/me", 403, {
+    code: "FORBIDDEN",
+    message: "invalid or expired credentials",
+  });
+  await poll();
+  expect(await screen.findByRole("button", { name: "Sign in" })).toBeDefined();
 });

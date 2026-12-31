@@ -110,6 +110,7 @@ interface ProofBody {
 }
 
 interface IntentBody {
+  etag: string;
   closed: boolean;
   pending: boolean;
   position: number;
@@ -368,6 +369,7 @@ export function intent(
       return {
         updatedAt: body.updatedAt,
         intent: body.id,
+        etag: body.etag,
         closed: body.closed,
         pending: body.pending,
         position: body.position,
@@ -417,11 +419,12 @@ export function comment(
   });
 }
 
-/** Update an intent document without changing its state or priority. */
+/** Update an intent document without changing its state or priority. The etag
+ * of the edited version refuses the write if the document changed since. */
 export function writeIntent(
   id: string,
-  written: { title: string; want: string } & Partial<
-    Pick<Intent, "short" | "points" | "document" | "facts" | "writtenBy">
+  { etag, ...written }: { title: string; want: string } & Partial<
+    Pick<Intent, "etag" | "short" | "points" | "document" | "facts" | "writtenBy">
   >,
 ): Promise<ApiResult<void>> {
   return result(
@@ -432,6 +435,7 @@ export function writeIntent(
           title: written.title.trim(),
           want: written.want.trim(),
         },
+        headers: etag ? { "If-Match": etag } : {},
       });
     },
     { intent: id },
@@ -459,50 +463,27 @@ export function reopenIntent(id: string): Promise<ApiResult<void>> {
   );
 }
 
-/** Replace an intent's outgoing dependencies in full. */
-function replaceDependencies(
-  id: string,
-  after: string[],
-): Promise<ApiResult<void>> {
+/** Add or remove one outgoing dependency. */
+function changeDependency(id: string, after: string, add: boolean): Promise<ApiResult<void>> {
   return result(async () => {
+    const current = await read<{ after: IntentBody[] }>(
+      `/intents/${encodeURIComponent(id)}/dependencies`,
+    );
+    const dependencies = new Set(current.after.map((one) => one.id));
+    if (add) dependencies.add(after.trim());
+    else dependencies.delete(after);
     await write("PATCH", `/intents/${encodeURIComponent(id)}`, {
-      body: { dependencies: after },
+      body: { dependencies: [...dependencies] },
     });
   });
 }
 
-/** Record that an intent comes after another. */
-export async function dependOn(
-  id: string,
-  after: string,
-): Promise<ApiResult<void>> {
-  return result(async () => {
-    const current = await read<{ after: IntentBody[] }>(
-      `/intents/${encodeURIComponent(id)}/dependencies`,
-    );
-    const next = [
-      ...new Set([...current.after.map((one) => one.id), after.trim()]),
-    ];
-    const saved = await replaceDependencies(id, next);
-    if (!saved.ok) throw new ApiFailure(saved.error);
-  });
+export function dependOn(id: string, after: string) {
+  return changeDependency(id, after, true);
 }
 
-/** Remove a dependency. */
-export async function removeDependency(
-  id: string,
-  after: string,
-): Promise<ApiResult<void>> {
-  return result(async () => {
-    const current = await read<{ after: IntentBody[] }>(
-      `/intents/${encodeURIComponent(id)}/dependencies`,
-    );
-    const next = current.after
-      .map((one) => one.id)
-      .filter((one) => one !== after);
-    const saved = await replaceDependencies(id, next);
-    if (!saved.ok) throw new ApiFailure(saved.error);
-  });
+export function removeDependency(id: string, after: string) {
+  return changeDependency(id, after, false);
 }
 
 /** Address one comment within its parent resource. */
@@ -659,11 +640,8 @@ export async function signIn(
 
 /** Sign out, and forget the token that went with the session. */
 export async function signOut(): Promise<void> {
-  try {
-    await write("POST", "/auth/logout");
-  } finally {
-    setCSRFToken("");
-  }
+  await write("POST", "/auth/logout");
+  setCSRFToken("");
 }
 
 export {

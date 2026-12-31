@@ -36,9 +36,8 @@ contract or a deployed frontend/backend combination.
 Test observable behavior and known failure cases. Avoid tests that merely repeat
 an implementation or succeed because a different error happened first.
 
-Authentication integration tests use bcrypt at the production cost. They account
-for much of a full run's duration, especially with `-race`; timings also depend
-on CPU contention. Use the focused package or test selection during development.
+Most API and account tests use a reduced bcrypt cost. Startup and password
+cost tests also cover the production setting.
 
 ## Changes
 

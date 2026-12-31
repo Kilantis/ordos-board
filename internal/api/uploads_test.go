@@ -50,3 +50,19 @@ func TestUploadRefusesInvalidFileNames(t *testing.T) {
 		mustStatus(t, response, http.StatusBadRequest, "reject the file name "+name)
 	}
 }
+
+func TestIntegrationUploadsScreenshotsButCannotDeleteFiles(t *testing.T) {
+	board := serve(t)
+	ordos := board.program(t, "ordos", "integration")
+	uploaded := ordos.send(t, request{method: http.MethodPost, path: "/objects", raw: []byte("screenshot"),
+		headers: map[string]string{"X-File-Name": "week.png", "Content-Type": "image/png"}})
+	mustStatus(t, uploaded, http.StatusCreated, "ordos uploading a screenshot")
+	var file struct {
+		ID string `json:"id"`
+	}
+	uploaded.into(t, &file)
+	mustStatus(t, board.account(t, "reader", "reader").get(t, "/objects/"+file.ID+"?preview=true"),
+		http.StatusOK, "a reader opening the screenshot")
+	mustStatus(t, ordos.send(t, request{method: http.MethodDelete, path: "/objects/" + file.ID}),
+		http.StatusForbidden, "ordos deleting the screenshot")
+}

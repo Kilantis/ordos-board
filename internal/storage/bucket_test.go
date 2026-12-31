@@ -82,7 +82,7 @@ func unchunked(body []byte) ([]byte, error) {
 		if size == 0 {
 			return content, nil
 		}
-		if int64(len(body)) < size+2 {
+		if size > int64(len(body))-2 {
 			return nil, fmt.Errorf("chunk size is %d but only %d bytes remain", size, len(body))
 		}
 		content = append(content, body[:size]...)

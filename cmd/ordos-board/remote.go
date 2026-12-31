@@ -37,6 +37,15 @@ const (
 	credentialToken   = "token"
 )
 
+// checkServerOrigin requires an HTTP or HTTPS origin and nothing after it.
+func checkServerOrigin(server string) error {
+	u, err := url.Parse(server)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" || u.User != nil || u.Path != "" || u.ForceQuery || u.RawQuery != "" || strings.Contains(server, "#") {
+		return fmt.Errorf("expected an http or https server origin without credentials, path, query or fragment")
+	}
+	return nil
+}
+
 func loadCredential() (storedCredential, error) {
 	path, err := credentialsFile()
 	if err != nil {
@@ -116,6 +125,10 @@ type apiFailure struct {
 	Message string `json:"message"`
 	Code    string `json:"code"`
 }
+
+// versionOf returns the ETag of an answer. A compressing proxy marks it as
+// weak; it still names the version read.
+func versionOf(headers http.Header) string { return strings.TrimPrefix(headers.Get("ETag"), "W/") }
 
 func (c *remoteClient) call(ctx context.Context, method string, path string, query url.Values, body any, into any) error {
 	return c.callHeaders(ctx, method, path, query, body, into, nil, nil)
@@ -198,7 +211,7 @@ func (c *remoteClient) do(request *http.Request) (*http.Response, error) {
 	if response.StatusCode >= 300 && response.StatusCode < 400 {
 		if target, err := response.Location(); err == nil {
 			response.Body.Close()
-			target.User, target.RawQuery, target.Fragment = nil, "", ""
+			target = &url.URL{Scheme: target.Scheme, Host: target.Host}
 			return nil, fmt.Errorf("the server redirected to %s, which is not followed; if it moved, log in with its new address", target)
 		}
 	}
@@ -246,12 +259,13 @@ func parseRemoteFlags(flags *flag.FlagSet, out io.Writer, args []string) error {
 		if boolean, ok := option.Value.(interface{ IsBoolFlag() bool }); ok && boolean.IsBoolFlag() {
 			continue
 		}
-		if i+1 < len(args) {
-			i++
-			options = append(options, args[i])
+		if i+1 == len(args) {
+			return fmt.Errorf("--%s requires a value", name)
 		}
+		i++
+		options = append(options, args[i])
 	}
-	return flags.Parse(append(options, positional...))
+	return flags.Parse(append(append(options, "--"), positional...))
 }
 
 func remoteArguments(name string, out io.Writer, args []string) ([]string, error) {

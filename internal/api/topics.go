@@ -141,12 +141,13 @@ func (s *Server) mountTopics(group huma.API) {
 }
 
 func (s *Server) topicPage(ctx context.Context, caller access.Caller, in *topicsInput) (*topicsOutput, error) {
-	query := viewQuery("topics", in.Archived, in.Search)
+	canReadComments := caller.Holds(access.TopicsCommentsList)
+	query := viewQuery("topics", in.Archived, in.Search, canReadComments)
 	after, err := decodeCursor(in.Cursor, query)
 	if err != nil {
 		return nil, err
 	}
-	found, next, err := s.options.Discussion.TopicPage(ctx, in.Archived, strings.TrimSpace(in.Search), after, in.Limit)
+	found, next, err := s.options.Discussion.TopicPage(ctx, in.Archived, canReadComments, strings.TrimSpace(in.Search), after, in.Limit)
 	if err != nil {
 		return nil, s.apiError(ctx, "read the brainstorm page", err)
 	}
@@ -158,9 +159,12 @@ func (s *Server) topicPage(ctx context.Context, caller access.Caller, in *topics
 	if err != nil {
 		return nil, s.apiError(ctx, "read the unread counts", err)
 	}
-	last, err := s.options.Discussion.LastComments(ctx, discussion.OfTopic, ids)
-	if err != nil {
-		return nil, s.apiError(ctx, "read the previews", err)
+	var last map[string]discussion.Comment
+	if canReadComments {
+		last, err = s.options.Discussion.LastComments(ctx, discussion.OfTopic, ids)
+		if err != nil {
+			return nil, s.apiError(ctx, "read the previews", err)
+		}
 	}
 	answer := &topicsOutput{}
 	answer.Body.Items = []TopicBody{}

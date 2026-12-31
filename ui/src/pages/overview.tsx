@@ -133,7 +133,7 @@ function NotificationCard({
       </span>
     </>
   );
-  if (notification.intent === undefined) {
+  if (!useAllowed()("get-intent") || notification.intent === undefined) {
     return <div className="ask ask--flat">{body}</div>;
   }
   return (
@@ -158,12 +158,8 @@ function ActiveIntentRow({
     activeIntent.progress === undefined || activeIntent.progress.stepCount === 0
       ? 0
       : activeIntent.progress.stepIndex / activeIntent.progress.stepCount;
-  return (
-    <Link
-      className="mov"
-      to="/intents/$intent"
-      params={{ intent: activeIntent.intent }}
-    >
+  const body = (
+    <>
       <span className="id">{activeIntent.intent}</span>
       <span className="mov__t">{activeIntent.title}</span>
       <span>
@@ -190,6 +186,16 @@ function ActiveIntentRow({
       <span className="mov__w">
         {formatDuration(secondsSince(activeIntent.moved))}
       </span>
+    </>
+  );
+  if (!useAllowed()("get-intent")) return <div className="mov">{body}</div>;
+  return (
+    <Link
+      className="mov"
+      to="/intents/$intent"
+      params={{ intent: activeIntent.intent }}
+    >
+      {body}
     </Link>
   );
 }

@@ -5,6 +5,7 @@ package store_test
 import (
 	"database/sql"
 	"io/fs"
+	"strings"
 	"testing"
 	"time"
 
@@ -14,6 +15,7 @@ import (
 	discussionStore "code.kilantis.com/ordos-board/internal/discussion/store"
 	"code.kilantis.com/ordos-board/internal/intent"
 	intentStore "code.kilantis.com/ordos-board/internal/intent/store"
+	"code.kilantis.com/ordos-board/internal/notification"
 	"code.kilantis.com/ordos-board/internal/notification/store"
 	proofStore "code.kilantis.com/ordos-board/internal/proof/store"
 )
@@ -193,5 +195,14 @@ func TestTopPerIntentUsesFullHistory(t *testing.T) {
 	second, next, err := s.List(t.Context(), query)
 	if err != nil || len(second) != 1 || second[0].Intent == first[0].Intent || next != "" {
 		t.Fatalf("second page: %+v %q %v", second, next, err)
+	}
+}
+
+func TestSummaryStopsAtACharacterBoundary(t *testing.T) {
+	s := open(t)
+	prefix := strings.Repeat("a", notification.MaxSummaryBytes-1)
+	n, err := s.Record(t.Context(), "intent.comment", "ORD-1", prefix+"é", time.Now())
+	if err != nil || n.Summary != prefix {
+		t.Fatalf("invalid truncation at byte %d: %v", len(n.Summary), err)
 	}
 }

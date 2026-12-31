@@ -243,10 +243,10 @@ func TestContentAndCommentEventsIdentifyTheirSources(t *testing.T) {
 		t.Fatal(err)
 	}
 	one.Title = "Revised"
-	if _, err = intents.Update(ctx, one, now); err != nil {
+	if _, err = intents.Edit(ctx, one.ID, "", func(stored *intent.Intent) { *stored = one }, nil, now); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = intents.Update(ctx, one, now); err != nil {
+	if _, err = intents.Edit(ctx, one.ID, "", func(stored *intent.Intent) { *stored = one }, nil, now); err != nil {
 		t.Fatal(err)
 	}
 	if _, err = intents.Transition(ctx, one.ID, "written", "coding", now); err != nil {

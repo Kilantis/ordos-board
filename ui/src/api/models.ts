@@ -158,6 +158,8 @@ export interface Dependency {
 
 /** Intent detail, including dependencies and discussion. */
 export interface Intent extends SnapshotMetadata {
+  /** Version of the document fields. */
+  etag?: string;
   /** Prevents document, dependency and run edits until reopened; independent
    * of which state the intent is in. */
   closed: boolean;

@@ -2,7 +2,13 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { opened } from "../testing/render";
 import { allows, start, respondOnce } from "../testing/server";
-import { comment, intent, roadmap, writeIntent } from "../api/api";
+import {
+  comment,
+  deleteComment,
+  intent,
+  roadmap,
+  writeIntent,
+} from "../api/api";
 import { queryClient } from "../shell/queries";
 beforeEach(() => {
   HTMLElement.prototype.scrollIntoView = vi.fn();
@@ -415,8 +421,6 @@ test("closed intent keeps comments but hides editing and requires reopening perm
     "intents.get",
     "intents.update",
     "intents.transition",
-    "intents.update",
-    "intents.update",
     "intents.comments.create",
     "intents.comments.list",
   );
@@ -464,4 +468,83 @@ test("read markers require the notification-list permission", async () => {
   opened("/intents/ORD-43");
   const button = await screen.findByRole("button", { name: "Mark all read" }) as HTMLButtonElement;
   expect(button.disabled).toBe(true);
+});
+
+test("an external close during refresh keeps the unsaved document available", async () => {
+  opened("/intents/ORD-44");
+  fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+  const title = screen.getByRole("textbox", { name: "Title" });
+  fireEvent.change(title, { target: { value: "Local work" } });
+  respondOnce("GET", "/intents/ORD-44", 200, closedIntentBody());
+  await queryClient.invalidateQueries({ queryKey: ["intent", "ORD-44"] });
+  await screen.findByText("Closed intent. Reopen it before editing.");
+  expect((screen.getByRole("textbox", { name: "Title" }) as HTMLInputElement).value).toBe("Local work");
+  expect((screen.getByRole("button", {name: "Save"}) as HTMLButtonElement).disabled).toBe(true);
+});
+
+test("switching accounts does not expose a previous comment draft", async () => {
+  opened("/intents/ORD-44");
+  const box = await screen.findByRole("textbox", { name: "Your message" });
+  fireEvent.change(box, {target: {value:"Private note"}});
+  respondOnce("GET", "/auth/me", 200, {
+    account: {id:"second", name:"Second", kind:"user", roles:[]},
+    permissions:["intents.get", "intents.comments.create", "intents.comments.list"],
+    csrf:"second", expires:new Date(Date.now()+7200000).toISOString(),
+  });
+  await queryClient.invalidateQueries({queryKey:["session"]});
+  await screen.findByRole("button", {name: "Account menu: second"});
+  await waitFor(() => expect((screen.getByRole("textbox",{name:"Your message"}) as HTMLTextAreaElement).value).toBe(""));
+});
+
+test("an edit of a replaced version is refused and keeps the draft", async () => {
+  opened("/intents/ORD-44");
+  fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+  const title = screen.getByRole<HTMLInputElement>("textbox", { name: "Title" });
+  fireEvent.change(title, { target: { value: "Local work" } });
+  await writeIntent("ORD-44", { title: "Written elsewhere", want: "Other" });
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  await screen.findByText(/The intent changed. Copy your edits/);
+  expect(title.value).toBe("Local work");
+  const kept = await intent("ORD-44");
+  expect(kept.ok && kept.value.title).toBe("Written elsewhere");
+});
+
+test("unresolved questions include their options and recorded data", async () => {
+  start();
+  respondOnce("GET", "/intents/ORD-44", 200, {
+    ...closedIntentBody(), document: [{open:true,title:"Question",items:["First option"],data:{ref:"recorded"}}],
+  });
+  opened("/intents/ORD-44");
+  await screen.findByText("Question");
+  expect(screen.getByText("First option")).toBeDefined();
+  expect(screen.getByText(/"ref": "recorded"/)).toBeDefined();
+});
+
+test("a message deleted elsewhere while it is edited gives the actions back", async () => {
+  start();
+  opened("/intents/ORD-42");
+  const edits = await screen.findAllByRole("button", {
+    name: /^Edit message of/,
+  });
+  expect(edits.length).toBeGreaterThan(1);
+  fireEvent.click(edits.at(-1)!);
+  const editor = await screen.findByRole<HTMLTextAreaElement>("textbox", {
+    name: "Edit this message",
+  });
+  const about = { about: "intents", id: "ORD-42" } as const;
+  const listed = await fetch("/api/v1/intents/ORD-42/comments");
+  const { items } = (await listed.json()) as {
+    items: { id: string; text: string }[];
+  };
+  const edited = items.find((one) => one.text === editor.value)!;
+  expect((await deleteComment(about, edited.id)).ok).toBe(true);
+  await queryClient.invalidateQueries();
+  await waitFor(() =>
+    expect(
+      screen.queryByRole("textbox", { name: "Edit this message" }),
+    ).toBeNull(),
+  );
+  expect(
+    screen.getAllByRole("button", { name: /^Edit message of/ }).length,
+  ).toBe(edits.length - 1);
 });

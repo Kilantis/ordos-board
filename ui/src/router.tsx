@@ -390,7 +390,7 @@ const runs = createRoute({
   path: "/runs",
   component: () => <Explore page="runs" />,
   staticData: {
-    access: "list-runs",
+    access: { allOf: ["list-runs", "get-intent"] },
     heading: () => "runs",
   } satisfies RouteMetadata & RouteAccess,
 });

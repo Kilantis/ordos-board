@@ -110,3 +110,41 @@ func TestTopicFirstMessageFailureLeavesNoTopicOrEvents(t *testing.T) {
 		t.Fatalf("creation events: %+v", feed.Items)
 	}
 }
+
+func TestIntentEditDetectsConcurrentChanges(t *testing.T) {
+	b := serve(t)
+	admin := b.account(t, "admin", access.RoleAdmin)
+	admin.intent(t, "ORD-1", "Original")
+	admin.intent(t, "ORD-2", "Dependency")
+	const path = "/intents/ORD-1"
+	read := admin.get(t, path)
+	var body api.IntentBody
+	read.into(t, &body)
+	original := read.header.Get("ETag")
+	if original == "" || body.ETag != original {
+		t.Fatalf("ETag header %q, body %q", original, body.ETag)
+	}
+	send := func(method, etag string, body map[string]any) answer {
+		t.Helper()
+		headers := map[string]string{}
+		if etag != "" {
+			headers["If-Match"] = etag
+		}
+		return admin.send(t, request{method: method, path: path, headers: headers, body: body})
+	}
+	mustStatus(t, admin.send(t, request{method: http.MethodPost, path: path + ":transition", body: map[string]any{"state": "coding"}}), http.StatusOK, "transition")
+	edited := send(http.MethodPatch, original, map[string]any{"title": "Updated", "dependencies": []string{"ORD-2"}})
+	mustStatus(t, edited, http.StatusOK, "edit at the version read, after a transition")
+	mustStatus(t, send(http.MethodPatch, original, map[string]any{"title": "Lost", "dependencies": []string{}}), http.StatusPreconditionFailed, "stale edit")
+	mustStatus(t, send(http.MethodPut, original, map[string]any{"title": "Lost"}), http.StatusPreconditionFailed, "stale replacement")
+	if got := admin.get(t, path).header.Get("ETag"); got != edited.header.Get("ETag") {
+		t.Fatal("a refused edit changed the document")
+	}
+	var links struct{ After []api.IntentBody }
+	admin.get(t, path+"/dependencies").into(t, &links)
+	if len(links.After) != 1 {
+		t.Fatalf("a refused edit changed the dependencies: %+v", links.After)
+	}
+	mustStatus(t, send(http.MethodPut, edited.header.Get("ETag"), map[string]any{"title": "Replaced"}), http.StatusOK, "replacement at the version read")
+	mustStatus(t, send(http.MethodPatch, "", map[string]any{"title": "Any version"}), http.StatusOK, "edit without a version")
+}

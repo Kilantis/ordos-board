@@ -303,6 +303,8 @@ function Editor({ initial }: { initial: ProcessStates }) {
               setSource(e.target.value);
               try {
                 const parsed = parseProcess(e.target.value);
+                if (parsed.some((state) => pending.some((removed) => removed.state.key === state.key)))
+                  throw Error("Use Undo to restore a state marked for removal.");
                 const parsedKeys = new Set(parsed.map((s) => s.key));
                 const dropped = states.filter((s) => !parsedKeys.has(s.key));
                 if (dropped.length)
@@ -369,6 +371,7 @@ function Editor({ initial }: { initial: ProcessStates }) {
                     </span>
                     <select
                       aria-label={`Move ${p.state.name}'s intents to`}
+                      disabled={!maySave || busy}
                       value={p.to}
                       onChange={(e) =>
                         setPending(
@@ -389,6 +392,7 @@ function Editor({ initial }: { initial: ProcessStates }) {
                     <Button
                       variant="quiet"
                       type="button"
+                      disabled={!maySave || busy}
                       onClick={() => undoRemove(p.state.key)}
                     >
                       Undo

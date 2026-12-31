@@ -2,7 +2,7 @@ import { AppShell } from "@kilantis/sienna/components/AppShell";
 import { CursorPositions } from "../parts/pagination";
 import { PageActionsTarget } from "./page-actions";
 import { AccountMenu } from "./account-menu";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import type { ReactElement, ReactNode } from "react";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { renewSession, session } from "../api/api";
@@ -46,24 +46,33 @@ export function Shell({ children }: { children?: ReactNode }): ReactElement {
   const cache = useQueryClient();
   const sessionData =
     answer.data !== undefined && answer.data.ok ? answer.data.value : undefined;
-  // A session ends after a while. It is renewed before it does, so nobody is
-  // dropped in the middle of writing something; the board issues a new
-  // credential and the old one stops working.
+  const account = sessionData?.account;
+  const [owner, setOwner] = useState(account);
+  useLayoutEffect(() => {
+    if (owner === account) return;
+    cache.removeQueries({ predicate: (query) => query.queryKey[0] !== "session" });
+    positions.clear();
+    setOwner(account);
+  }, [account, owner, cache, positions]);
   const expires = sessionData?.expires;
   useEffect(() => {
     if (expires === undefined) return;
     const left = Date.parse(expires) - Date.now();
     if (!Number.isFinite(left) || left <= 0) return;
+    let active = true;
     const timer = window.setTimeout(
       () => {
         void renewSession().then((renewed) => {
-          if (renewed.ok) cache.setQueryData(["session"], renewed);
+          if (active && renewed.ok) cache.setQueryData(["session"], renewed);
         });
       },
       Math.max(0, left - renewWithin),
     );
-    return () => window.clearTimeout(timer);
-  }, [expires, cache]);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [expires, cache, account]);
   // Nothing here is readable without a session, so a refused one sends the
   // person to sign in rather than leaving every panel showing the same refusal.
   const refused =
@@ -74,8 +83,11 @@ export function Shell({ children }: { children?: ReactNode }): ReactElement {
   useEffect(() => {
     if (refused) void go({ to: signInPath });
   }, [refused, go]);
+  if (owner !== account || !account) {
+    return <p role="status">{answer.data && !answer.data.ok ? answer.data.error.message : "Loading session…"}</p>;
+  }
   return (
-    <PageTrailProvider>
+    <PageTrailProvider key={account}>
       <CursorPositions.Provider value={positions}>
         <PageActionsTarget.Provider value={actionsTarget}>
           <AppShell

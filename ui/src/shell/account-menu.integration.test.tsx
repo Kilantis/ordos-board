@@ -65,3 +65,16 @@ test("a refused password change keeps the drawer open with an error", async () =
     "the entered value is retained",
   ).toBe("wrong password");
 });
+
+test("signing out of a session that already ended leaves the application", async () => {
+  opened("/");
+  fireEvent.click(await screen.findByRole("button", { name: /^Account menu/ }));
+  const ended = {
+    code: "FORBIDDEN",
+    message: "invalid or expired credentials",
+  };
+  respondOnce("POST", "/auth/logout", 403, ended);
+  respondOnce("GET", "/auth/me", 403, ended);
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Sign out" }));
+  expect(await screen.findByRole("button", { name: "Sign in" })).toBeDefined();
+});

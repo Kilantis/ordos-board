@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -76,12 +77,21 @@ func (s *Store) ListRoles(ctx context.Context) ([]RoleInfo, error) {
 	return result, err
 }
 
-// SaveRole creates or replaces a custom role's permissions. name must not
-// collide with a builtin role name; every permission must be one this server
-// knows. The ceiling check (the actor cannot grant a permission it does not
-// itself hold) is the caller's responsibility, checked against the actor's
-// freshly resolved permissions before this is called.
-func (s *Store) SaveRole(ctx context.Context, name access.Role, permissions []access.Permission, now time.Time, allowMissing bool) error {
+var ErrRoleChanged = errors.New("role already exists or has changed; reload the role before saving")
+
+func (info RoleInfo) ETag() string {
+	encoded, _ := json.Marshal(info)
+	return fmt.Sprintf(`"%x"`, sha256.Sum256(encoded))
+}
+
+type RoleCondition struct {
+	AllowMissing         bool
+	IfMatch, IfNoneMatch string
+}
+
+// SaveRole checks the version in the same transaction that changes permissions.
+// The caller checks that the actor holds every permission being granted.
+func (s *Store) SaveRole(ctx context.Context, name access.Role, permissions []access.Permission, now time.Time, condition RoleCondition) error {
 	if err := access.CheckRoleName(string(name)); err != nil {
 		return err
 	}
@@ -103,14 +113,30 @@ func (s *Store) SaveRole(ctx context.Context, name access.Role, permissions []ac
 		return err
 	}
 	return s.database.Write(ctx, func(tx *sql.Tx) error {
-		if !allowMissing {
-			var exists bool
-			if err := tx.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM auth_custom_roles WHERE name = ?)", name).Scan(&exists); err != nil {
+		var stored string
+		err := tx.QueryRowContext(ctx, "SELECT permissions FROM auth_custom_roles WHERE name = ?", name).Scan(&stored)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+		exists := err == nil
+		if condition.IfNoneMatch != "" && (condition.IfNoneMatch != "*" || condition.IfMatch != "" || exists) {
+			return ErrRoleChanged
+		}
+		if condition.IfMatch != "" {
+			if !exists {
+				return ErrRoleChanged
+			}
+			previous, err := decodePermissions(stored)
+			if err != nil {
 				return err
 			}
-			if !exists {
-				return access.ErrNoRole
+			current := RoleInfo{Name: name, Permissions: previous}
+			if condition.IfMatch != current.ETag() {
+				return ErrRoleChanged
 			}
+		}
+		if !exists && !condition.AllowMissing {
+			return access.ErrNoRole
 		}
 		hadAdministrator, err := hasAdministratorTx(ctx, tx)
 		if err != nil {
@@ -147,13 +173,29 @@ func (s *Store) SaveRole(ctx context.Context, name access.Role, permissions []ac
 // DeleteRole removes a custom role. It refuses to delete a builtin role, and
 // refuses (access.ErrRoleInUse) a custom role still referenced by an
 // identity's roles or a federation grant's roles.
-func (s *Store) DeleteRole(ctx context.Context, name access.Role) error {
+func (s *Store) DeleteRole(ctx context.Context, name access.Role, expected string) error {
 	if name.Valid() {
 		return access.ErrBuiltinRole
 	}
 	return s.database.Write(ctx, func(tx *sql.Tx) error {
+		var encoded string
+		err := tx.QueryRowContext(ctx, "SELECT permissions FROM auth_custom_roles WHERE name = ?", name).Scan(&encoded)
+		if errors.Is(err, sql.ErrNoRows) {
+			return access.ErrNoRole
+		}
+		if err != nil {
+			return err
+		}
+		permissions, err := decodePermissions(encoded)
+		if err != nil {
+			return err
+		}
+		current := RoleInfo{Name: name, Permissions: permissions}
+		if expected != "" && current.ETag() != expected {
+			return ErrRoleChanged
+		}
 		var referenced bool
-		err := tx.QueryRowContext(ctx,
+		err = tx.QueryRowContext(ctx,
 			"SELECT EXISTS ("+
 				"SELECT 1 FROM identities, json_each(identities.roles) WHERE json_each.value = ?"+
 				" UNION "+

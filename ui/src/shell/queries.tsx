@@ -1,7 +1,11 @@
 import { ApiFailure } from "../api/http";
 import type { ApiResult, Session } from "../api/api";
 import { session } from "../api/api";
-import { QueryClient, useQuery } from "@tanstack/react-query";
+import {
+  QueryClient,
+  replaceEqualDeep,
+  useQuery,
+} from "@tanstack/react-query";
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -22,6 +26,19 @@ export function useApiQuery<T>(
   return useQuery({
     queryKey,
     enabled,
+    structuralSharing: (previous, next) => {
+      const result = next as ApiResult<T>;
+      // Only a refusal ends the session. Any other failure keeps the page and
+      // what is being typed on it.
+      if (
+        queryKey[0] === "session" &&
+        !result.ok &&
+        result.error.code !== "FORBIDDEN" &&
+        (previous as ApiResult<T> | undefined)?.ok
+      )
+        return previous;
+      return replaceEqualDeep(previous, next);
+    },
     queryFn: async (): Promise<ApiResult<T>> => {
       try {
         return await queryFn();
@@ -46,4 +63,9 @@ export function useApiQuery<T>(
 export function useSession(): Session | undefined {
   const answer = useApiQuery(["session"], session);
   return answer.data?.ok ? answer.data.value : undefined;
+}
+
+export function useStorageKey() {
+  const account = useSession()?.account;
+  return (name: string) => JSON.stringify(["ordos-board", account, name]);
 }

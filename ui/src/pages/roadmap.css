@@ -104,7 +104,7 @@
   display: block;
   line-height: 1.45;
 }
-.roadmap-title a > span {
+.roadmap-title :is(a, div) > span {
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -255,54 +255,8 @@
   .roadmap-title strong {
     font-size: 14px;
   }
-  .roadmap-title a > span {
+  .roadmap-title :is(a, div) > span {
     font-size: 13px;
-  }
-}
-
-/* Writing an intent from the roadmap: three fields and the button that adds it. */
-.roadmap-new {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-  align-items: end;
-  padding: var(--space-4);
-  margin-bottom: var(--space-4);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-}
-
-.roadmap-new label {
-  display: flex;
-  flex: 1 1 12rem;
-  flex-direction: column;
-  gap: var(--space-1);
-  font-size: var(--text-sm);
-  color: var(--tx-2);
-}
-
-.roadmap-new [role="alert"] {
-  flex-basis: 100%;
-}
-
-.roadmap-new input {
-  min-width: 0;
-  width: 100%;
-  padding: 8px 10px;
-  border: 1px solid var(--line-2);
-  border-radius: var(--radius-md);
-  font: inherit;
-  color: var(--tx);
-  background: var(--surface);
-}
-@media (max-width: 640px) {
-  .roadmap-new label {
-    flex-basis: 100%;
-  }
-  .roadmap-new > .ds-button {
-    flex: 0 0 auto;
-    margin-left: auto;
   }
 }
 

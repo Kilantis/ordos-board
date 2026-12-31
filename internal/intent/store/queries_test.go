@@ -163,7 +163,7 @@ func TestMovedIsWhenTheStateChangedAndNotWhenTheDocumentDid(t *testing.T) {
 		t.Fatalf("creating the intent: %v", err)
 	}
 	later := start.Add(time.Hour)
-	edited, err := s.Update(t.Context(), one, later)
+	edited, err := edit(t, s, one, later)
 	if err != nil {
 		t.Fatalf("updating the intent: %v", err)
 	}

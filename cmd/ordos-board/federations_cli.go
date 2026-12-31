@@ -220,7 +220,7 @@ func getFederation(ctx context.Context, c *remoteClient, id string) (federationW
 	if err := c.callHeaders(ctx, http.MethodGet, "/federations/"+url.PathEscape(id), nil, nil, &current, nil, &headers); err != nil {
 		return federationWire{}, "", err
 	}
-	return current, headers.Get("ETag"), nil
+	return current, versionOf(headers), nil
 }
 
 // putFederation replaces the federation read with the given ETag; the server

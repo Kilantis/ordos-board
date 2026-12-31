@@ -5,6 +5,7 @@ import (
 	"crypto/subtle"
 	"database/sql"
 	"errors"
+	"fmt"
 	"time"
 
 	"golang.org/x/crypto/bcrypt"
@@ -86,11 +87,29 @@ func (s *Store) PasswordChanged(ctx context.Context, id string) (time.Time, bool
 // its role, which is the path back when the last administrator is gone.
 func (s *Store) RecoverAdministrator(ctx context.Context, id, password string, now time.Time) error {
 	administrator := access.Identity{ID: id, Kind: access.OfUser, Roles: []access.Role{access.RoleAdmin}, Enabled: true}
-	err := s.CreateIdentity(ctx, administrator, password, now)
-	if errors.Is(err, access.ErrIdentityExists) {
-		return s.UpdateIdentity(ctx, administrator, password, now)
+	hash, err := s.checkIdentity(administrator, password, true)
+	if err != nil {
+		return err
 	}
-	return err
+	roles, err := encodeRoles(administrator.Roles)
+	if err != nil {
+		return err
+	}
+	return s.database.Write(ctx, func(tx *sql.Tx) error {
+		// Keep the existing display name and creation time. Never convert a service account.
+		result, err := tx.ExecContext(ctx, `INSERT INTO identities(id,kind,roles,password,created)
+ VALUES (?,'user',?,?,?)
+ ON CONFLICT(id) DO UPDATE SET enabled=1, roles=excluded.roles,
+ password=excluded.password, password_changed=excluded.created
+ WHERE identities.kind='user'`, id, roles, hash, db.Moment(now))
+		if err := requireRow(result, err); err != nil {
+			if errors.Is(err, access.ErrNoIdentity) {
+				return fmt.Errorf("%w: an account's kind cannot change", access.ErrInvalidIdentity)
+			}
+			return err
+		}
+		return revokeAccountSessions(ctx, tx, id)
+	})
 }
 
 // HasAdministrator reports whether any enabled account can administer

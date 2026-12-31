@@ -385,3 +385,23 @@ func TestStateRenamePreservesIntentClosure(t *testing.T) {
 		t.Fatalf("rename changed closure or state: %+v", one)
 	}
 }
+
+func TestWebhookStaleWrite(t *testing.T) {
+	b := serve(t)
+	a := b.account(t, "admin", access.RoleAdmin)
+	call := map[string]any{"id": "start", "name": "First", "trigger": "coding", "method": "POST", "endpoint": "https://example.test/run", "authentication": "none", "enabled": false}
+	created := a.send(t, request{method: http.MethodPost, path: "/webhooks", body: call})
+	mustStatus(t, created, http.StatusCreated, "create")
+	const path = "/webhooks/start"
+	header := map[string]string{"If-Match": created.header.Get("ETag")}
+	call["name"] = "Second"
+	mustStatus(t, a.send(t, request{method: http.MethodPut, path: path, body: call, headers: header}), 200, "replace")
+	call["name"] = "Lost"
+	mustStatus(t, a.send(t, request{method: http.MethodPut, path: path, body: call, headers: header}), 412, "stale replace")
+	mustStatus(t, a.send(t, request{method: http.MethodDelete, path: path, headers: header}), 412, "stale removal")
+	var list struct{ Items []struct{ Name, ETag string } }
+	a.get(t, "/webhooks").into(t, &list)
+	if len(list.Items) != 1 || list.Items[0].Name != "Second" || list.Items[0].ETag == "" || list.Items[0].ETag != a.get(t, path).header.Get("ETag") {
+		t.Fatal(list)
+	}
+}

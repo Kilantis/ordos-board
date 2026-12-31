@@ -192,7 +192,7 @@ function Editor({
       return;
     setBusy(true);
     try {
-      await deleteWebhook(original.id);
+      await deleteWebhook(original.id, draft?.etag);
       await cache.invalidateQueries({ queryKey: ["webhooks"] });
       select("");
     } catch (e) {

@@ -8,11 +8,8 @@ import (
 	"code.kilantis.com/ordos-board/internal/validate"
 )
 
-// definition is a small process with one state of each kind that matters here:
-// entered by a person, by ordos, by the board, and one outside the sequence.
 func definition() process.Definition {
 	return process.Definition{
-
 		States: []process.State{
 			{Key: "written", Name: "written"},
 			{Key: "coding", Name: "being coded"},

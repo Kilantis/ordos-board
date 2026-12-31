@@ -63,3 +63,23 @@ func TestTopicReadMarkersBelongToEachReader(t *testing.T) {
 		t.Fatal("comments after the marker must remain unread")
 	}
 }
+
+func TestTopicListWithoutCommentAccess(t *testing.T) {
+	b := serve(t)
+	admin := b.account(t, "ana", access.RoleAdmin)
+	mustStatus(t, admin.send(t, request{method: http.MethodPut, path: "/iam/roles/catalog?allowMissing=true", headers: map[string]string{"If-None-Match": "*"}, body: map[string]any{"permissions": []string{"topics.list"}}}), http.StatusOK, "create catalog role")
+	reader := b.account(t, "bea", "catalog")
+	mustStatus(t, admin.send(t, request{method: http.MethodPost, path: "/topics", body: map[string]any{"id": "work", "title": "Planning", "message": "Private notes"}}), http.StatusCreated, "create topic")
+	mustStatus(t, reader.get(t, "/topics/work/comments"), http.StatusForbidden, "read comments")
+	for path, want := range map[string]int{"/topics": 1, "/topics?search=Planning": 1, "/topics?search=Private": 0} {
+		var page struct {
+			Items []api.TopicBody `json:"items"`
+		}
+		result := reader.get(t, path)
+		mustStatus(t, result, http.StatusOK, path)
+		result.into(t, &page)
+		if len(page.Items) != want || (want == 1 && page.Items[0].Preview != "") {
+			t.Errorf("%s exposed comments: %+v", path, page.Items)
+		}
+	}
+}

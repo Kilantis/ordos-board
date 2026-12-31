@@ -40,7 +40,7 @@ export function Federations() {
   const can = useAllowed();
   const mayList = can("list-federations") === true;
   const mayCreate = can("create-federation") === true;
-  const mayUpdate = can("update-federation") === true;
+  const mayUpdate = can("get-federation", "update-federation") === true;
   const mayDelete = can("delete-federation") === true;
   const list = useQuery({
     queryKey: ["federations", name, page.cursor, size],
@@ -174,7 +174,7 @@ export function Federations() {
         <FederationEditor
           key={open.id}
           existing={version.data?.federation ?? open}
-          version={version.data}
+          version={version.isError ? undefined : version.data}
           versionError={version.isError}
           mayUpdate={mayUpdate}
           error={error}
@@ -282,6 +282,7 @@ function FederationEditor({
   const startedFrom = existing ? start : { draft: draftOf(), etag: "" };
   // Losing the update permission returns an open edit to the read-only view.
   const editing = startedFrom !== undefined && (!existing || mayUpdate);
+  const incomplete = draft.attributes.some((one) => !one.name.trim() || !one.value);
   const dirty =
     editing &&
     (audienceInput !== "" ||
@@ -381,7 +382,7 @@ function FederationEditor({
         <form
           onSubmit={(event) => {
             event.preventDefault();
-            // An audience typed but not added is saved as if added.
+            if (incomplete) return;
             const typed = audienceInput.trim();
             const audiences =
               typed && !draft.audiences.includes(typed)
@@ -397,9 +398,7 @@ function FederationEditor({
                 caBundle: draft.caBundle.trim() || undefined,
                 // Names are slugs and may be trimmed; a template renders a
                 // value matched literally, so it is sent exactly as typed.
-                attributes: draft.attributes
-                  .filter((one) => one.name.trim() && one.value)
-                  .map((one) => ({ name: one.name.trim(), value: one.value })),
+                attributes: draft.attributes.map((one) => ({ name: one.name.trim(), value: one.value })),
                 subject: { value: draft.subject },
                 enabled: draft.enabled,
               },
@@ -572,6 +571,7 @@ function FederationEditor({
               Add an attribute
             </Button>
 
+            {incomplete && <p role="alert">Complete or remove each attribute before saving.</p>}
             <details>
               <summary>CA bundle (advanced)</summary>
               <label>
@@ -596,7 +596,7 @@ function FederationEditor({
               <Button
                 variant="primary"
                 type="submit"
-                disabled={busy || !draft.id.trim() || !draft.issuer.trim()}
+                disabled={busy || incomplete || !draft.id.trim() || !draft.issuer.trim()}
               >
                 {busy
                   ? "Saving…"

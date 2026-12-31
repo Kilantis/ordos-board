@@ -61,7 +61,7 @@ func TestEditorMovesWorkWithoutChangingTheProcess(t *testing.T) {
 	}
 }
 
-func TestAdminHoldsEverything(t *testing.T) {
+func TestAdminExcludesCommentEditsAndDeletions(t *testing.T) {
 	agentOnly := map[access.Permission]bool{
 		access.IntentsCommentsUpdate: true, access.IntentsCommentsDelete: true,
 		access.TopicsCommentsUpdate: true, access.TopicsCommentsDelete: true,
@@ -93,7 +93,7 @@ func TestIntegrationHoldsExactlyWhatOrdosReports(t *testing.T) {
 		access.IntentsCommentsList, access.IntentsCommentsCreate, access.IntentsCommentsUpdate, access.IntentsCommentsDelete,
 		access.TopicsList, access.TopicsGet, access.TopicsUpdate,
 		access.TopicsCommentsList, access.TopicsCommentsCreate,
-		access.ObjectsGet,
+		access.ObjectsGet, access.ObjectsCreate,
 	}
 	got := access.RoleIntegration.Permissions()
 	slices.Sort(want)

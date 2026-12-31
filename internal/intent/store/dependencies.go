@@ -57,83 +57,53 @@ func (s *Store) AddDependency(ctx context.Context, id, dependsOn string, now tim
 	})
 }
 
-// SetDependencies replaces outgoing dependencies atomically and rejects cycles.
-// Changed reports whether the dependency set changed.
-func (s *Store) SetDependencies(ctx context.Context, id string, dependsOn []string, now time.Time) (changed bool, err error) {
-	err = s.database.Write(ctx, func(tx *sql.Tx) error {
-		changed, err = setDependencies(ctx, tx, id, dependsOn, now)
-		return err
-	})
-	return changed, err
-}
-
-func setDependencies(ctx context.Context, tx *sql.Tx, id string, dependsOn []string, now time.Time) (changed bool, err error) {
-	seen := map[string]bool{}
+// setDependencies replaces the outgoing dependencies of an open intent and
+// rejects cycles.
+func setDependencies(ctx context.Context, tx *sql.Tx, id string, dependsOn []string, now time.Time) error {
+	wanted := map[string]bool{}
 	for _, one := range dependsOn {
 		if one == id {
-			return false, fmt.Errorf("%w: %s", ErrDependencyCycle, id)
+			return fmt.Errorf("%w: %s", ErrDependencyCycle, id)
 		}
-		if seen[one] {
-			return false, &validate.Errors{Fields: []validate.FieldError{{Field: "dependencies", Want: "distinct intent identifiers", Got: validate.Quote(one)}}}
+		if wanted[one] {
+			return &validate.Errors{Fields: []validate.FieldError{{Field: "dependencies", Want: "distinct intent identifiers", Got: validate.Quote(one)}}}
 		}
-		seen[one] = true
+		wanted[one] = true
 	}
-	err = func() error {
-		if err := requireOpen(ctx, tx, id); err != nil {
+	current, err := currentDependencies(ctx, tx, id)
+	if err != nil {
+		return err
+	}
+	for one := range current {
+		if wanted[one] {
+			continue
+		}
+		if _, err := tx.ExecContext(ctx,
+			"DELETE FROM intent_dependencies WHERE intent = ? AND depends_on = ?", id, one); err != nil {
 			return err
 		}
-		if _, err := get(ctx, tx, id); err != nil {
+	}
+	for _, one := range dependsOn {
+		if current[one] {
+			continue
+		}
+		if _, err := get(ctx, tx, one); err != nil {
 			return err
 		}
-		current, err := currentDependencies(ctx, tx, id)
+		closes, err := reaches(ctx, tx, one, id)
 		if err != nil {
 			return err
 		}
-		wanted := map[string]bool{}
-		for _, one := range dependsOn {
-			wanted[one] = true
+		if closes {
+			return fmt.Errorf("%w: %s already depends on %s", ErrDependencyCycle, one, id)
 		}
-		var add, remove []string
-		for _, one := range dependsOn {
-			if !current[one] {
-				add = append(add, one)
-			}
+		if _, err := tx.ExecContext(ctx,
+			"INSERT INTO intent_dependencies (intent, depends_on, created) VALUES (?, ?, ?)",
+			id, one, db.Moment(now)); err != nil {
+			return err
 		}
-		for one := range current {
-			if !wanted[one] {
-				remove = append(remove, one)
-			}
-		}
-		changed = len(add) > 0 || len(remove) > 0
-		for _, one := range remove {
-			if _, err := tx.ExecContext(ctx,
-				"DELETE FROM intent_dependencies WHERE intent = ? AND depends_on = ?", id, one); err != nil {
-				return err
-			}
-		}
-		for _, one := range add {
-			if _, err := get(ctx, tx, one); err != nil {
-				return err
-			}
-			closes, err := reaches(ctx, tx, one, id)
-			if err != nil {
-				return err
-			}
-			if closes {
-				return fmt.Errorf("%w: %s already depends on %s", ErrDependencyCycle, one, id)
-			}
-			if _, err := tx.ExecContext(ctx,
-				"INSERT INTO intent_dependencies (intent, depends_on, created) VALUES (?, ?, ?)",
-				id, one, db.Moment(now)); err != nil {
-				return err
-			}
-		}
-		return nil
-	}()
-	if err != nil {
-		return false, err
 	}
-	return changed, nil
+	return nil
 }
 
 // currentDependencies reads what an intent currently depends on, as a set.

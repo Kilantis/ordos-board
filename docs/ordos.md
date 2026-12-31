@@ -38,8 +38,9 @@ at `POST /api/v1/auth/token` for a five-minute bearer token. See
 [service accounts](security.md#service-accounts) for the assertion's claims.
 
 The `integration` role can create and update intents, transition, close and
-reorder them, file proofs, report runs, and read and write comments. It cannot
-reopen intents or change configuration. See [permissions](security.md#permissions).
+reorder them, file proofs with their screenshots, report runs, and read and write
+comments. It cannot reopen intents or change configuration. See
+[permissions](security.md#permissions).
 
 ordos can also authenticate as a federated identity instead of a service
 account; see [incoming federation](security.md#incoming-federation).

@@ -31,7 +31,7 @@ func TestZeroRoleAccountCanBeCreated(t *testing.T) {
 func TestCustomRolePermissionsUnionWithBuiltinRoles(t *testing.T) {
 	s := open(t)
 	administrator(t, s, "ana")
-	if err := s.SaveRole(t.Context(), access.Role("release-approver"), []access.Permission{access.RunsGet, access.RunsUpdate}, time.Now(), true); err != nil {
+	if err := s.SaveRole(t.Context(), access.Role("release-approver"), []access.Permission{access.RunsGet, access.RunsUpdate}, time.Now(), store.RoleCondition{AllowMissing: true}); err != nil {
 		t.Fatalf("saving the custom role: %v", err)
 	}
 	identity := access.Identity{
@@ -58,7 +58,7 @@ func TestCustomRolePermissionsUnionWithBuiltinRoles(t *testing.T) {
 
 func TestLastAdministratorGuardCoversACustomAdminEquivalentRole(t *testing.T) {
 	s := open(t)
-	if err := s.SaveRole(t.Context(), access.Role("super"), []access.Permission{access.IAMUsersUpdate, access.IAMUsersDelete}, time.Now(), true); err != nil {
+	if err := s.SaveRole(t.Context(), access.Role("super"), []access.Permission{access.IAMUsersUpdate, access.IAMUsersDelete}, time.Now(), store.RoleCondition{AllowMissing: true}); err != nil {
 		t.Fatalf("saving the custom role: %v", err)
 	}
 	identity := access.Identity{ID: "dora", Kind: access.OfUser, Roles: []access.Role{access.Role("super")}, Enabled: true}
@@ -72,7 +72,7 @@ func TestLastAdministratorGuardCoversACustomAdminEquivalentRole(t *testing.T) {
 	if err := s.UpdateIdentity(t.Context(), demoted, "", time.Now()); !errors.Is(err, access.ErrLastAdministrator) {
 		t.Errorf("demoting the sole custom-role administrator: got %v, want a refusal", err)
 	}
-	if err := s.SaveRole(t.Context(), "super", []access.Permission{access.IAMUsersUpdate}, time.Now(), true); !errors.Is(err, access.ErrLastAdministrator) {
+	if err := s.SaveRole(t.Context(), "super", []access.Permission{access.IAMUsersUpdate}, time.Now(), store.RoleCondition{AllowMissing: true}); !errors.Is(err, access.ErrLastAdministrator) {
 		t.Fatalf("removing last administrator permissions: %v", err)
 	}
 	// With a builtin admin present too, the guard moves on.
@@ -85,7 +85,7 @@ func TestLastAdministratorGuardCoversACustomAdminEquivalentRole(t *testing.T) {
 func TestCustomRoleCRUDAndLastAdminReferenceGuard(t *testing.T) {
 	s := open(t)
 	administrator(t, s, "ana")
-	if err := s.SaveRole(t.Context(), access.Role("release-approver"), []access.Permission{access.RunsGet}, time.Now(), true); err != nil {
+	if err := s.SaveRole(t.Context(), access.Role("release-approver"), []access.Permission{access.RunsGet}, time.Now(), store.RoleCondition{AllowMissing: true}); err != nil {
 		t.Fatal(err)
 	}
 	found, err := s.GetRole(t.Context(), access.Role("release-approver"))
@@ -96,10 +96,10 @@ func TestCustomRoleCRUDAndLastAdminReferenceGuard(t *testing.T) {
 		t.Errorf("got %+v", found)
 	}
 	// A builtin name cannot be created or replaced as a custom role.
-	if err := s.SaveRole(t.Context(), access.RoleAdmin, []access.Permission{access.RunsGet}, time.Now(), true); !errors.Is(err, access.ErrBuiltinRole) {
+	if err := s.SaveRole(t.Context(), access.RoleAdmin, []access.Permission{access.RunsGet}, time.Now(), store.RoleCondition{AllowMissing: true}); !errors.Is(err, access.ErrBuiltinRole) {
 		t.Errorf("replacing a builtin role: got %v, want a refusal", err)
 	}
-	if err := s.DeleteRole(t.Context(), access.RoleAdmin); !errors.Is(err, access.ErrBuiltinRole) {
+	if err := s.DeleteRole(t.Context(), access.RoleAdmin, ""); !errors.Is(err, access.ErrBuiltinRole) {
 		t.Errorf("deleting a builtin role: got %v, want a refusal", err)
 	}
 	// Referenced by an identity: delete refused.
@@ -107,7 +107,7 @@ func TestCustomRoleCRUDAndLastAdminReferenceGuard(t *testing.T) {
 	if err := s.CreateIdentity(t.Context(), identity, password, time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.DeleteRole(t.Context(), access.Role("release-approver")); !errors.Is(err, access.ErrRoleInUse) {
+	if err := s.DeleteRole(t.Context(), access.Role("release-approver"), found.ETag()); !errors.Is(err, access.ErrRoleInUse) {
 		t.Errorf("deleting a role an identity references: got %v, want a refusal", err)
 	}
 	// Once nothing references it, delete succeeds.
@@ -115,7 +115,7 @@ func TestCustomRoleCRUDAndLastAdminReferenceGuard(t *testing.T) {
 	if err := s.UpdateIdentity(t.Context(), identity, "", time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.DeleteRole(t.Context(), access.Role("release-approver")); err != nil {
+	if err := s.DeleteRole(t.Context(), access.Role("release-approver"), found.ETag()); err != nil {
 		t.Errorf("deleting an unreferenced role: %v", err)
 	}
 }
@@ -127,14 +127,14 @@ func TestFederationTrustUpdateChecksCurrentGrantPermissions(t *testing.T) {
 	if err := s.CreateFederation(t.Context(), f, now); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SaveRole(t.Context(), "custom", []access.Permission{access.IntentsGet}, now, true); err != nil {
+	if err := s.SaveRole(t.Context(), "custom", []access.Permission{access.IntentsGet}, now, store.RoleCondition{AllowMissing: true}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.CreateGrant(t.Context(), f.ID, "subject", "job", []access.Role{"custom"}, "admin", now); err != nil {
 		t.Fatal(err)
 	}
 	// The granted role now holds a permission the editor below lacks.
-	if err := s.SaveRole(t.Context(), "custom", []access.Permission{access.IAMUsersDelete}, now, false); err != nil {
+	if err := s.SaveRole(t.Context(), "custom", []access.Permission{access.IAMUsersDelete}, now, store.RoleCondition{}); err != nil {
 		t.Fatal(err)
 	}
 	stored, err := s.GetFederation(t.Context(), f.ID)

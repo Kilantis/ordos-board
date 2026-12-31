@@ -11,11 +11,13 @@ export type IntentDraft = Pick<
 export function IntentEditor({
   initial,
   busy,
+  readOnly,
   save,
   cancel,
 }: {
   initial: Intent;
   busy: boolean;
+  readOnly: boolean;
   save: (value: IntentDraft) => void;
   cancel: () => void;
 }) {
@@ -50,6 +52,7 @@ export function IntentEditor({
     if (!dirty || window.confirm("Discard changes to this intent?")) cancel();
   }
   function submit() {
+    if (readOnly || busy) return;
     try {
       const document = draft.document.map((section, index) => {
         if (!(index in dataText)) return section;
@@ -86,13 +89,13 @@ export function IntentEditor({
           variant="primary"
           type="submit"
           form="intent-document-editor"
-          disabled={busy || !draft.title.trim()}
+          disabled={busy || readOnly || !draft.title.trim()}
         >
           {busy ? "Saving…" : "Save"}
         </Button>
       </PageActions>
       {error && <p role="alert">{error}</p>}
-      <fieldset disabled={busy}>
+      <fieldset disabled={busy || readOnly}>
         <h2>Edit intent</h2>
         {(
           [

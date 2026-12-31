@@ -64,3 +64,10 @@ test("webhook YAML preserves authentication", () => {
     ),
   ).toThrow();
 });
+
+test("webhook YAML preserves empty bodies and explicit JSON null", () => {
+  for (const body of ["", "null"]) {
+    const call = {...sample, body};
+    expect(parseCallYaml(callYaml(call), call).body).toBe(body);
+  }
+});

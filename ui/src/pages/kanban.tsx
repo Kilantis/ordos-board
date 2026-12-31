@@ -1,3 +1,4 @@
+import { IntentLink } from "./roadmap";
 import { AddIntentAction } from "../parts/add-intent-action";
 import { StatusSelect } from "../parts/status-select";
 import { Checkbox } from "@kilantis/sienna/components/Checkbox";
@@ -199,6 +200,7 @@ function KanbanColumn({
   );
   const rows = answer.data?.ok ? answer.data.value.items : [];
   const next = answer.data?.ok ? answer.data.value.next : undefined;
+  const can = useAllowed();
   const destinations = allStates(processDefinition);
   return (
     <section
@@ -226,11 +228,11 @@ function KanbanColumn({
             }}
             onDragEnd={() => setDrag(undefined)}
           >
-            <Link to="/intents/$intent" params={{ intent: i.intent }}>
+            <IntentLink allowed={!!can("get-intent")} intent={i.intent}>
               <span className="id">{i.intent}</span>
               <h3>{i.title}</h3>
               <p>{i.want}</p>
-            </Link>
+            </IntentLink>
             <div className="kanban-card-foot">
               <span>
                 {i.pending && (
@@ -242,7 +244,7 @@ function KanbanColumn({
                     ●
                   </span>
                 )}
-                {i.proof && (
+                {i.proof && can("get-intent", "get-intent-proof") && (
                   <Link
                     to="/intents/$intent"
                     params={{ intent: i.intent }}

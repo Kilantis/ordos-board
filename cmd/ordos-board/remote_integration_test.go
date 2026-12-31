@@ -44,6 +44,7 @@ func TestRemoteDoesNotFollowCredentialRedirects(t *testing.T) {
 }
 
 func TestSaveCredentialReplacesWithPrivateFile(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	if err := saveCredential(storedCredential{Token: "old"}); err != nil {
 		t.Fatal(err)
@@ -72,5 +73,20 @@ func TestSaveCredentialReplacesWithPrivateFile(t *testing.T) {
 	var credential storedCredential
 	if err := json.Unmarshal(raw, &credential); err != nil || credential.Token != "new" {
 		t.Fatalf("credential: %+v %v", credential, err)
+	}
+}
+
+func TestLoginRejectsPathsBeforeSendingPassword(t *testing.T) {
+	var requests atomic.Int64
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { requests.Add(1); w.WriteHeader(http.StatusBadRequest) }))
+	defer srv.Close()
+	for _, suffix := range []string{"/token-in-path", "?token=hidden", "#part"} {
+		err := loginCommand(t.Context(), io.Discard, []string{srv.URL + suffix, "--account", "sam", "--password", "example-only"})
+		if err == nil || strings.Contains(err.Error(), "hidden") {
+			t.Errorf("login error: %v", err)
+		}
+	}
+	if n := requests.Load(); n != 0 {
+		t.Errorf("password sent %d times", n)
 	}
 }

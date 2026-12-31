@@ -21,7 +21,7 @@ var readMarkers = []string{
 func TestReadMarkersNeedTheirPermissionAndTheOrigin(t *testing.T) {
 	b := serve(t)
 	admin := b.account(t, "beatriz", access.RoleAdmin)
-	mustStatus(t, admin.send(t, request{method: http.MethodPut, path: "/iam/roles/lister?allowMissing=true",
+	mustStatus(t, admin.send(t, request{method: http.MethodPut, path: "/iam/roles/lister?allowMissing=true", headers: map[string]string{"If-None-Match": "*"},
 		body: map[string]any{"permissions": []string{"intents.list"}}}), http.StatusOK, "creating the role")
 	lister := b.account(t, "carla", "lister")
 	reader := b.account(t, "ana", access.RoleReader)

@@ -35,8 +35,9 @@ type writeIntentInput struct {
 }
 
 type updateIntentInput struct {
-	Intent string `path:"intent"`
-	Body   IntentWrite
+	IfMatch string `header:"If-Match" doc:"Refuse any other version of the document."`
+	Intent  string `path:"intent"`
+	Body    IntentWrite
 }
 
 // IntentWrite contains the document fields and an optional initial state.
@@ -67,11 +68,15 @@ type IntentPatch struct {
 }
 
 type patchIntentInput struct {
-	Intent string `path:"intent"`
-	Body   IntentPatch
+	IfMatch string `header:"If-Match" doc:"Refuse any other version of the document."`
+	Intent  string `path:"intent"`
+	Body    IntentPatch
 }
 
-type intentOutput struct{ Body IntentBody }
+type intentOutput struct {
+	ETag string `header:"ETag"`
+	Body IntentBody
+}
 
 type intentsOutput struct {
 	Body struct {
@@ -121,12 +126,7 @@ func (s *Server) mountIntents(group huma.API) {
 		if err != nil {
 			return nil, s.apiError(ctx, "read the intent", err)
 		}
-		caller, _ := CallerOf(ctx)
-		body, err := s.enrich(ctx, caller, one)
-		if err != nil {
-			return nil, err
-		}
-		return &intentOutput{Body: body}, nil
+		return s.intentResponse(ctx, one)
 	})
 
 	mount(group, access.IntentsCreate, huma.Operation{
@@ -285,20 +285,18 @@ func (s *Server) createIntent(ctx context.Context, in *writeIntentInput) (*inten
 }
 
 func (s *Server) updateIntent(ctx context.Context, in *updateIntentInput) (*intentOutput, error) {
-	stored, err := s.options.Intents.Get(ctx, in.Intent)
-	if err != nil {
-		return nil, s.apiError(ctx, "read the intent", err)
-	}
-	stored.Title, stored.Want, stored.Short = in.Body.Title, in.Body.Want, in.Body.Short
-	stored.Points, stored.Document, stored.Facts = in.Body.Points, in.Body.Document, in.Body.Facts
-	if in.Body.WrittenBy != "" {
-		stored.WrittenBy = in.Body.WrittenBy
-	}
-	if len(stored.Document) > 0 && stored.Published == nil {
-		published := s.options.Now().UTC()
-		stored.Published = &published
-	}
-	updated, err := s.options.Intents.Update(ctx, stored, s.options.Now())
+	now := s.options.Now()
+	updated, err := s.options.Intents.Edit(ctx, in.Intent, in.IfMatch, func(stored *intent.Intent) {
+		stored.Title, stored.Want, stored.Short = in.Body.Title, in.Body.Want, in.Body.Short
+		stored.Points, stored.Document, stored.Facts = in.Body.Points, in.Body.Document, in.Body.Facts
+		if in.Body.WrittenBy != "" {
+			stored.WrittenBy = in.Body.WrittenBy
+		}
+		if len(stored.Document) > 0 && stored.Published == nil {
+			published := now.UTC()
+			stored.Published = &published
+		}
+	}, nil, now)
 	if err != nil {
 		return nil, s.apiError(ctx, "write the intent", err)
 	}
@@ -308,7 +306,7 @@ func (s *Server) updateIntent(ctx context.Context, in *updateIntentInput) (*inte
 // patchIntent applies only the fields supplied. dependencies, when present,
 // replaces the complete outgoing set.
 func (s *Server) patchIntent(ctx context.Context, in *patchIntentInput) (*intentOutput, error) {
-	stored, err := s.options.Intents.Edit(ctx, in.Intent, func(stored *intent.Intent) {
+	stored, err := s.options.Intents.Edit(ctx, in.Intent, in.IfMatch, func(stored *intent.Intent) {
 		if in.Body.Title != nil {
 			stored.Title = *in.Body.Title
 		}
@@ -371,7 +369,7 @@ func (s *Server) intentResponse(ctx context.Context, one intent.Intent) (*intent
 	if err != nil {
 		return nil, err
 	}
-	return &intentOutput{Body: body}, nil
+	return &intentOutput{ETag: body.ETag, Body: body}, nil
 }
 
 // enrich adds one intent's joined summaries: comment count, unread, latest

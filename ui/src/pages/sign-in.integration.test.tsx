@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { fireEvent, screen } from "@testing-library/react";
+import { respondOnce } from "../testing/server";
 import { opened } from "../testing/render";
 
 test("sign-in is outside the application layout", async () => {
@@ -37,4 +38,13 @@ test("a login need not be an email and is displayed after signing in", async () 
   expect(
     screen.getByRole("button", { name: "Account menu: tester@example.invalid" }),
   ).toBeDefined();
+});
+
+test("failed sign-out warns that the session may remain active", async () => {
+  opened("/");
+  fireEvent.click(await screen.findByRole("button", { name: /^Account menu/ }));
+  respondOnce("POST", "/auth/logout", 500, {code:"INTERNAL", message:"Unavailable"});
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Sign out" }));
+  await screen.findByText(/session may still be active/);
+  expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();
 });

@@ -100,6 +100,11 @@ cycles are rejected, and changes emit `intent.dependencies.changed`.
 `GET /intents/{intent}/dependencies` returns both outgoing dependencies and
 intents that depend on this one.
 
+To avoid overwriting an edit you have not seen, send the `etag` of the intent
+you read in the `If-Match` of the PUT or PATCH. When the document changed since,
+the request returns 412 and changes nothing. The `etag` covers the document
+fields, not the state, the priority or the dependencies. The header is optional.
+
 `PUT /intents/{intent}/proof` replaces the intent's current proof. The document's
 `id` must match the intent in the path. Send JSON up to 4 MiB; convert ordos YAML
 reports to JSON first. The server preserves the original bytes, including unknown
@@ -142,8 +147,8 @@ Failures use an HTTP status and a structured body:
 | `NOT_FOUND` | 404 |
 | `METHOD_NOT_ALLOWED` | 405 |
 | `CONFLICT` | 409 |
-| `PRECONDITION_FAILED` | 412; stale binding or federation ETag |
-| `PRECONDITION_REQUIRED` | 428; missing binding or federation replacement condition |
+| `PRECONDITION_FAILED` | 412; the intent document, role, binding, federation or webhook changed since the version sent |
+| `PRECONDITION_REQUIRED` | 428; the replacement of bindings or of a federation lacks `If-Match` |
 | `RATE_LIMITED` | 429; retry delay in `details` |
 | `INTERNAL` | 500; diagnostics in server logs |
 
@@ -168,7 +173,7 @@ at the first page.
 | Route | Filters |
 | --- | --- |
 | `/intents` | `state`, `closed` (`true`/`false`), `search`, `order` (`priority` or `updated`), `pending` (`true`/`false`) |
-| `/topics` | `search` across titles and messages, `archived`; excludes the reserved `roadmap` discussion and includes `preview` |
+| `/topics` | `search` across titles, `archived`. Message search and `preview` require `topics.comments.list`. The reserved `roadmap` discussion is excluded. |
 | `/intents/{intent}/comments`, `/topics/{topic}/comments` | `search`, `direction` (`asc`, the default, or `desc`) |
 | `/notifications` | `kind` (repeatable; also the priority order for `perIntent=top`), `unread`, `perIntent=top` |
 | `/intents/{intent}/notifications` | none; always that intent's own feed |
@@ -262,6 +267,14 @@ creation notification is marked as read for its author. Events and webhook
 deliveries are recorded in the source change's transaction; idempotent retries
 do not emit another event.
 
+## Custom roles
+
+`PUT /iam/roles/{name}` replaces a role with the full list of its permissions, and
+`?allowMissing=true` also creates it. Add `If-None-Match: *` to create a role
+without replacing one. To refuse a role that changed since you read it, send the
+ETag from `GET /iam/roles/{name}` in the `If-Match` of the PUT or DELETE. A failed
+condition returns 412.
+
 ## IAM bindings
 
 Bindings assign roles to existing users, service accounts or federated principals.
@@ -292,6 +305,10 @@ again and reapply the change. The ordos-board CLI federation commands send the
 ETag of the federation they read.
 
 ## Webhook deliveries
+
+Each webhook returned by the list and detail endpoints includes an `etag`.
+Send that value verbatim in the `If-Match` of a PUT or DELETE to refuse a
+webhook that changed since: a stale value returns 412. The header is optional.
 
 `GET /webhooks/deliveries` returns cursor-paginated delivery outcomes under
 `webhooks.deliveries.list`. `POST /webhooks/deliveries/{delivery}:retry`

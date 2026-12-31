@@ -15,8 +15,6 @@ import (
 	"code.kilantis.com/ordos-board/internal/validate"
 )
 
-// File metadata references object keys allocated by the server.
-
 // AddFile uploads content before committing its metadata. The caller must
 // validate the declared size and enforce the upload limit.
 func (s *Store) AddFile(ctx context.Context, name, mediaType, owner string, size int64, content io.Reader, now time.Time) (discussion.File, error) {
@@ -67,9 +65,8 @@ func (s *Store) File(ctx context.Context, id string) (discussion.File, error) {
 	return file, err
 }
 
-// OpenFile returns a file's metadata and its content. The caller closes the
-// reader, and authorizes the download before calling: opening the object is
-// what serving it is.
+// OpenFile returns a file's metadata and content. Authorize the download first
+// and close the returned reader.
 func (s *Store) OpenFile(ctx context.Context, id string) (discussion.File, io.ReadCloser, error) {
 	file, err := s.File(ctx, id)
 	if err != nil {
@@ -131,8 +128,7 @@ func (s *Store) ListFiles(ctx context.Context, after string, limit int) ([]discu
 	return found, next, nil
 }
 
-// DeleteFile removes a file and its content. Comments referencing it lose the
-// attachment, which is what deleting a file means.
+// DeleteFile also detaches the file from all comments.
 func (s *Store) DeleteFile(ctx context.Context, id string) error {
 	var key string
 	err := s.database.Write(ctx, func(tx *sql.Tx) error {

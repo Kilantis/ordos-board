@@ -115,15 +115,9 @@ type Call struct {
 	// Trigger is a process state key or one of the events above.
 	Trigger string `json:"trigger"`
 	Method  string `json:"method"`
-	// Endpoint is the full address, including its scheme and path. A call
-	// carries its own endpoint rather than a path joined to a shared address,
-	// so reading the configuration says exactly where each request goes.
+	// Endpoint is the full destination URL.
 	Endpoint string `json:"endpoint"`
-	// Authentication and Audience say how the request identifies itself. The
-	// audience is the server the token is addressed to, and for a service call
-	// also the one it is obtained from; keeping it explicit is what lets the
-	// board refuse to send a credential somewhere the configuration did not
-	// name.
+	// Authenticated requests may only target the configured audience origin.
 	Authentication Authentication `json:"authentication"`
 	Audience       string         `json:"audience,omitempty"`
 	// Body is a JSON template. It may use the variables the triggering event
@@ -211,7 +205,7 @@ func checkEndpoint(address string) error {
 	if parsed.Scheme != "http" && parsed.Scheme != "https" {
 		return fmt.Errorf("an http or https address")
 	}
-	if parsed.Host == "" {
+	if parsed.Hostname() == "" {
 		return fmt.Errorf("an address naming a host")
 	}
 	if parsed.User != nil {

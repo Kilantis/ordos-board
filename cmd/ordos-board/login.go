@@ -5,11 +5,11 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"net/http"
-	"net/url"
 	"os"
 	"strings"
 	"time"
@@ -19,12 +19,7 @@ import (
 	"code.kilantis.com/ordos-board/internal/access"
 )
 
-// loginCommand signs in to a remote ordos-board server and stores the resulting
-// credential locally, the same way every other remote command reads it. A
-// person authenticates with their account and password; a service account
-// authenticates by signing an assertion with a downloaded ServiceCredentials
-// file, mirroring the shape `ordos-board service-account key add` and ordos's own key
-// download already produce.
+// Login stores a browser session or a short-lived service token.
 func loginCommand(ctx context.Context, out io.Writer, args []string) error {
 	flags := flag.NewFlagSet("ordos-board login", flag.ContinueOnError)
 	account := flags.String("account", "", "the account to sign in as (a person's login)")
@@ -43,8 +38,11 @@ func loginCommand(ctx context.Context, out io.Writer, args []string) error {
 		return fmt.Errorf("exactly one server url is required")
 	}
 	server := strings.TrimSuffix(flags.Arg(0), "/")
-	if _, err := url.ParseRequestURI(server); err != nil {
-		return fmt.Errorf("invalid server url %q: %w", server, err)
+	if err := checkServerOrigin(server); err != nil {
+		return err
+	}
+	if *credentialsPath != "" && (*account != "" || *password != "") {
+		return fmt.Errorf("--credentials cannot be combined with --account or --password")
 	}
 
 	client := &remoteClient{server: server, http: &http.Client{Timeout: 30 * time.Second}}
@@ -118,10 +116,7 @@ type sessionBody struct {
 	CSRF string `json:"csrf"`
 }
 
-// signIn issues the sign-in request directly, rather than through
-// remoteClient.call, because it needs the session token from Set-Cookie
-// alongside the JSON body — one request, not two, so a rate-limited or
-// otherwise fragile sign-in path is not exercised twice for one login.
+// Read the session cookie and CSRF token from the same login response.
 func signIn(ctx context.Context, client *remoteClient, account, password string) (token string, expires time.Time, body sessionBody, err error) {
 	encoded, err := json.Marshal(map[string]string{"account": account, "password": password})
 	if err != nil {
@@ -167,6 +162,9 @@ func logoutCommand(ctx context.Context, out io.Writer, args []string) error {
 	local := flags.Bool("local", false, "forget the local credential without contacting the server")
 	if err := parseRemoteFlags(flags, out, args); err != nil {
 		return err
+	}
+	if flags.NArg() != 0 {
+		return errors.New("usage: ordos-board logout [--local]")
 	}
 	credential, err := loadCredential()
 	if err != nil {

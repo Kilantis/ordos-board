@@ -1,3 +1,4 @@
+import { useStorageKey } from "../shell/queries";
 import { Button } from "@kilantis/sienna/components/Button";
 import { useEffect, useRef, useState } from "react";
 import type { Attachment, Message } from "../api/api";
@@ -78,9 +79,11 @@ export function Conversation({
     }
   }
   const [uploading, setUploading] = useState(0);
+  const storageKey = useStorageKey();
+  const draftKey = storageKey(`draft:${thread}`);
   const [draft, setDraft] = useState(() => {
     try {
-      return sessionStorage.getItem(`draft:${thread}`) ?? "";
+      return sessionStorage.getItem(draftKey) ?? "";
     } catch {
       return "";
     }
@@ -99,7 +102,7 @@ export function Conversation({
   function write(value: string) {
     setDraft(value);
     try {
-      sessionStorage.setItem(`draft:${thread}`, value);
+      sessionStorage.setItem(draftKey, value);
     } catch {
       /* Keep in memory. */
     }
@@ -200,6 +203,7 @@ export function Conversation({
               <div className="msg__edit">
                 <textarea
                   aria-label="Edit this message"
+                  disabled={busy}
                   value={editedText}
                   onChange={(e) => setEditedText(e.target.value)}
                 />
@@ -244,7 +248,9 @@ export function Conversation({
                   variant="quiet"
                   type="submit"
                   disabled={busy}
-                  onClick={() => setEditing("")}
+                  onClick={() => {
+                    if (editedText === m.text || window.confirm("Discard your changes?")) setEditing("");
+                  }}
                 >
                   Cancel
                 </Button>
@@ -253,7 +259,7 @@ export function Conversation({
               <MarkdownText>{m.text}</MarkdownText>
             )}
             {(mayEdit || mayDelete) &&
-              editing !== m.id &&
+              !visibleMessages.some((one) => one.id === editing) &&
               (edit ?? remove) !== undefined && (
                 <div className="msg__own">
                   {edit && mayEdit && (

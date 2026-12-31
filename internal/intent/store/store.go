@@ -119,19 +119,13 @@ func insertIntent(ctx context.Context, tx *sql.Tx, one *intent.Intent, now time.
 	return writeError(err, one.State)
 }
 
-// Update replaces an intent's document and title. It does not change the state
-// or the priority order: those are separate operations with their own
-// permissions, so editing a document can never move work through the process.
-func (s *Store) Update(ctx context.Context, one intent.Intent, now time.Time) (intent.Intent, error) {
-	return s.Edit(ctx, one.ID, func(current *intent.Intent) {
-		current.Title, current.Want, current.Short = one.Title, one.Want, one.Short
-		current.Points, current.Document, current.Facts = one.Points, one.Document, one.Facts
-		current.WrittenBy, current.Published = one.WrittenBy, one.Published
-	}, nil, now)
-}
+// ErrIntentChanged reports an edit of a document that is not the one read.
+var ErrIntentChanged = errors.New("the intent changed since it was read; reload it before saving")
 
-// Edit applies document edits and dependency replacement atomically to the latest intent.
-func (s *Store) Edit(ctx context.Context, id string, apply func(*intent.Intent), dependencies *[]string, now time.Time) (intent.Intent, error) {
+// Edit changes the document fields and, unless nil, replaces the dependencies
+// in one transaction. ifMatch refuses any other version of the document; empty
+// accepts all of them.
+func (s *Store) Edit(ctx context.Context, id, ifMatch string, apply func(*intent.Intent), dependencies *[]string, now time.Time) (intent.Intent, error) {
 	var updated intent.Intent
 	err := s.database.Write(ctx, func(tx *sql.Tx) error {
 		current, err := get(ctx, tx, id)
@@ -140,6 +134,9 @@ func (s *Store) Edit(ctx context.Context, id string, apply func(*intent.Intent),
 		}
 		if current.Closed {
 			return ErrClosed
+		}
+		if ifMatch != "" && ifMatch != current.ETag() {
+			return ErrIntentChanged
 		}
 		if apply != nil {
 			apply(&current)
@@ -157,7 +154,7 @@ func (s *Store) Edit(ctx context.Context, id string, apply func(*intent.Intent),
 			}
 		}
 		if dependencies != nil {
-			if _, err := setDependencies(ctx, tx, id, *dependencies, now); err != nil {
+			if err := setDependencies(ctx, tx, id, *dependencies, now); err != nil {
 				return err
 			}
 		}

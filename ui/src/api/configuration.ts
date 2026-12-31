@@ -10,6 +10,7 @@ import {
 
 /** One configured outgoing call. */
 export interface Webhook {
+  etag?: string;
   id: string;
   name: string;
   /** A process state's key, or one of the declared events. */
@@ -96,17 +97,21 @@ export function processErrors(states: EditableState[]): string[] {
 /** Read the configured webhooks. */
 export async function webhooks(): Promise<Webhook[]> {
   const body = await read<{ items: Webhook[] }>("/webhooks");
-  return body.items;
+  return body.items.map(normalizeWebhook);
+}
+
+function normalizeWebhook(call: Webhook) {
+  return { ...call, body: call.body ?? "" };
 }
 
 /** Read one configured webhook. */
 export async function webhook(id: string): Promise<Webhook> {
-  return read<Webhook>(`/webhooks/${encodeURIComponent(id)}`);
+  return normalizeWebhook(await read<Webhook>(`/webhooks/${encodeURIComponent(id)}`));
 }
 
 /** Configure a new outgoing webhook. Saving never sends it. */
 export async function createWebhook(draft: Webhook): Promise<Webhook> {
-  return write<Webhook>("POST", "/webhooks", { body: draft });
+  return normalizeWebhook(await write<Webhook>("POST", "/webhooks", { body: draft }));
 }
 
 /** Change a configured webhook. */
@@ -114,14 +119,16 @@ export async function updateWebhook(
   id: string,
   draft: Webhook,
 ): Promise<Webhook> {
-  return write<Webhook>("PUT", `/webhooks/${encodeURIComponent(id)}`, {
-    body: draft,
-  });
+  const { etag, ...body } = draft;
+  return normalizeWebhook(await write<Webhook>("PUT", `/webhooks/${encodeURIComponent(id)}`, {
+    body,
+    headers: etag ? { "If-Match": etag } : {},
+  }));
 }
 
 /** Remove a configured webhook. */
-export async function deleteWebhook(id: string): Promise<void> {
-  await write("DELETE", `/webhooks/${encodeURIComponent(id)}`);
+export async function deleteWebhook(id: string, etag?: string): Promise<void> {
+  await write("DELETE", `/webhooks/${encodeURIComponent(id)}`, {headers: etag ? {"If-Match": etag} : {}});
 }
 
 /** What a test delivery reports back. */
@@ -491,8 +498,11 @@ export async function roles(): Promise<RoleSummary[]> {
 }
 
 /** One role with its permissions. */
-export async function role(name: string): Promise<RoleInfo> {
-  return read<RoleInfo>(`/iam/roles/${encodeURIComponent(name)}`);
+export async function role(name: string): Promise<RoleInfo & { etag: string }> {
+  const { value, etag } = await readVersioned<RoleInfo>(
+    `/iam/roles/${encodeURIComponent(name)}`,
+  );
+  return { ...value, etag };
 }
 
 /** The full set of permissions a role or a binding may hold. */
@@ -500,21 +510,22 @@ export async function permissions(): Promise<PermissionInfo[]> {
   return read<PermissionInfo[]>("/iam/permissions");
 }
 
-/** Create or replace a custom role. 403 if the name is builtin. The caller
- * must already hold every permission the role would grant. */
+/** Omit the version only when creating a new role. */
 export async function saveRole(
   name: string,
   rolePermissions: string[],
+  etag?: string,
 ): Promise<RoleInfo> {
   return write<RoleInfo>("PUT", `/iam/roles/${encodeURIComponent(name)}`, {
-    query: { allowMissing: true },
+    query: etag ? undefined : { allowMissing: true },
+    headers: etag ? { "If-Match": etag } : { "If-None-Match": "*" },
     body: { permissions: rolePermissions },
   });
 }
 
 /** Delete a custom role. 409 if an identity or a binding still holds it. */
-export async function deleteRole(name: string): Promise<void> {
-  await write("DELETE", `/iam/roles/${encodeURIComponent(name)}`);
+export async function deleteRole(name: string, etag: string): Promise<void> {
+  await write("DELETE", `/iam/roles/${encodeURIComponent(name)}`, { headers: { "If-Match": etag } });
 }
 
 /** One principal's role set: a user, a service account, or an external

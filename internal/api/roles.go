@@ -12,6 +12,7 @@ import (
 
 // A RoleBody is one role, builtin or custom, as the catalog presents it.
 type RoleBody struct {
+	ETag        string              `json:"etag"`
 	Name        access.Role         `json:"name"`
 	Builtin     bool                `json:"builtin"`
 	Permissions []access.Permission `json:"permissions"`
@@ -22,7 +23,7 @@ func roleBody(info store.RoleInfo) RoleBody {
 	if permissions == nil {
 		permissions = []access.Permission{}
 	}
-	return RoleBody{Name: info.Name, Builtin: info.Builtin, Permissions: permissions}
+	return RoleBody{ETag: info.ETag(), Name: info.Name, Builtin: info.Builtin, Permissions: permissions}
 }
 
 // A RoleSummary names one role, builtin or custom, without its permissions.
@@ -37,11 +38,17 @@ type PermissionBody struct {
 	Description string            `json:"description"`
 }
 
+type deleteRoleInput struct {
+	Name    string `path:"name"`
+	IfMatch string `header:"If-Match" doc:"Delete only this role version."`
+}
 type roleNameInput struct {
 	Name string `path:"name"`
 }
 
 type saveRoleInput struct {
+	IfMatch      string `header:"If-Match" doc:"Replace only this role version."`
+	IfNoneMatch  string `header:"If-None-Match" doc:"Use * with allowMissing to create without replacing."`
 	Name         string `path:"name"`
 	AllowMissing bool   `query:"allowMissing" doc:"Create the role if it does not exist."`
 	Body         struct {
@@ -49,7 +56,10 @@ type saveRoleInput struct {
 	}
 }
 
-type roleOutput struct{ Body RoleBody }
+type roleOutput struct {
+	ETag string `header:"ETag"`
+	Body RoleBody
+}
 type rolesOutput struct{ Body []RoleSummary }
 type permissionsOutput struct{ Body []PermissionBody }
 
@@ -80,7 +90,7 @@ func (s *Server) mountRoles(group huma.API) {
 		if err != nil {
 			return nil, s.apiError(ctx, "read the role", err)
 		}
-		return &roleOutput{Body: roleBody(found)}, nil
+		return &roleOutput{ETag: found.ETag(), Body: roleBody(found)}, nil
 	})
 
 	mount(group, access.IAMRolesUpdate, huma.Operation{
@@ -93,22 +103,23 @@ func (s *Server) mountRoles(group huma.API) {
 		if err := access.CheckCeiling(caller.Permissions, in.Body.Permissions); err != nil {
 			return nil, s.apiError(ctx, "save the role", err)
 		}
-		if err := s.options.Accounts.SaveRole(ctx, name, in.Body.Permissions, s.options.Now(), in.AllowMissing); err != nil {
+		condition := store.RoleCondition{AllowMissing: in.AllowMissing, IfMatch: in.IfMatch, IfNoneMatch: in.IfNoneMatch}
+		if err := s.options.Accounts.SaveRole(ctx, name, in.Body.Permissions, s.options.Now(), condition); err != nil {
 			return nil, s.apiError(ctx, "save the role", err)
 		}
 		found, err := s.options.Accounts.GetRole(ctx, name)
 		if err != nil {
 			return nil, s.apiError(ctx, "save the role", err)
 		}
-		return &roleOutput{Body: roleBody(found)}, nil
+		return &roleOutput{ETag: found.ETag(), Body: roleBody(found)}, nil
 	})
 
 	mount(group, access.IAMRolesDelete, huma.Operation{
 		OperationID: "delete-role", Method: http.MethodDelete, Path: "/iam/roles/{name}",
 		Summary: "Delete a custom role", DefaultStatus: http.StatusNoContent,
 		Description: "403 if the name is builtin. 409 if an identity or an IAM binding still references it.",
-	}, func(ctx context.Context, in *roleNameInput) (*struct{}, error) {
-		return nil, s.apiError(ctx, "delete the role", s.options.Accounts.DeleteRole(ctx, access.Role(in.Name)))
+	}, func(ctx context.Context, in *deleteRoleInput) (*struct{}, error) {
+		return nil, s.apiError(ctx, "delete the role", s.options.Accounts.DeleteRole(ctx, access.Role(in.Name), in.IfMatch))
 	})
 
 	mountAuthenticated(group, huma.Operation{

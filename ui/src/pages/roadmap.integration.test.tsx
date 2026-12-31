@@ -326,3 +326,12 @@ test.each([
     );
   },
 );
+
+test("list-only access does not offer restricted intent links", async () => {
+  start();
+  allows("intents.list");
+  opened("/roadmap");
+  const title = await screen.findByText("The docker runner");
+  expect(title.closest("a")).toBeNull();
+  expect(screen.queryByRole("link", {name:"Board view"})).toBeNull();
+});

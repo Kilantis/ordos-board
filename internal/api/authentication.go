@@ -10,10 +10,6 @@ import (
 	"code.kilantis.com/ordos-board/internal/access"
 )
 
-// Signing in is how a caller acquires permissions, so these routes declare
-// none. Everything they do is bounded by who is asking: your own session, your
-// own password, your own account.
-
 // An Account is one account, as the interface shows it.
 type Account struct {
 	ID   string      `json:"id" doc:"The account's login."`
@@ -32,10 +28,7 @@ type SessionBody struct {
 	Account Account   `json:"account" doc:"The signed-in account."`
 	Expires time.Time `json:"expires" doc:"When the session stops working unless it is renewed."`
 	CSRF    string    `json:"csrf" doc:"The token that must accompany every change made with this session."`
-	// Permissions is what this caller's role grants, so an interface can leave
-	// out what it would only be refused. It is a convenience, not a decision:
-	// every route checks the permission it declares whatever a caller believes
-	// it holds.
+	// The UI uses these permissions to hide unavailable actions. Routes check them independently.
 	Permissions []access.Permission `json:"permissions"`
 }
 
@@ -96,8 +89,7 @@ type ownSessionsOutput struct {
 	}
 }
 
-// mountPublic registers what a caller can reach before it is anybody: signing
-// in, exchanging an assertion, and the health check a monitor reads.
+// mountPublic registers the routes available before authentication.
 func (s *Server) mountPublic(group huma.API) {
 	mountOpen(group, huma.Operation{
 		OperationID: "login", Method: http.MethodPost, Path: "/auth/login",
@@ -108,7 +100,7 @@ func (s *Server) mountPublic(group huma.API) {
 	mountOpen(group, huma.Operation{
 		OperationID: "exchange-assertion", Method: http.MethodPost, Path: "/auth/token",
 		Summary: "Exchange a signed assertion for an access token", MaxBodyBytes: 16384,
-		Description: "A service account signs a short assertion addressed to this board and receives a short-lived access token. One signature buys one token.",
+		Description: "A service account signs a short assertion addressed to this board and receives a short-lived access token. Each assertion can be used once.",
 	}, s.exchange)
 
 	mountOpen(group, huma.Operation{

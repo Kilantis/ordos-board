@@ -254,6 +254,9 @@ func (s *Server) mountKeys(group huma.API) {
 		OperationID: "list-service-account-keys", Method: http.MethodGet,
 		Path: "/iam/serviceAccounts/{account}/keys", Summary: "List a service account's public keys",
 	}, func(ctx context.Context, in *keysInput) (*keysOutput, error) {
+		if _, err := s.options.Accounts.GetIdentity(ctx, in.Account, access.OfService); err != nil {
+			return nil, s.apiError(ctx, "read the service account", err)
+		}
 		found, err := s.options.Accounts.ListKeys(ctx, in.Account, in.After, in.Limit)
 		if err != nil {
 			return nil, s.apiError(ctx, "list the keys", err)

@@ -30,6 +30,7 @@ func momentOf(at *time.Time) string {
 
 // IntentBody includes the same activity summaries in list and detail responses.
 type IntentBody struct {
+	ETag     string `json:"etag" doc:"Version of the document fields, for If-Match."`
 	Closed   bool   `json:"closed"`
 	Position int64  `json:"position"`
 	ID       string `json:"id"`
@@ -71,6 +72,7 @@ func intentBody(one intent.Intent) IntentBody {
 		criteria = []string{}
 	}
 	return IntentBody{
+		ETag:     one.ETag(),
 		Position: one.Position, Closed: one.Closed,
 		ID: one.ID, Title: one.Title, Want: one.Want, State: one.State, Short: one.Short,
 		Written: one.Written(), Criteria: criteria, Question: one.Question(),

@@ -69,21 +69,32 @@ export function OneIntent({
   const mayEdit = can("edit-intent-comment") === true;
   const mayErase = can("delete-intent-comment") === true;
   const mayMarkRead = can("mark-intent-notifications-read") === true;
-  const [writing, setWriting] = useState(false);
-  const intentData = answer.data?.ok ? answer.data.value : undefined;
+  // Keep the version and draft mounted across background refreshes.
+  const [editing, setEditing] = useState<IntentData>();
+  const writing = editing !== undefined;
+  const intentData = answer.data?.ok ? answer.data.value : editing;
   const closed = intentData?.closed ?? false;
   /** rewrite saves what the intent says. Its state and place do not change. */
   async function rewrite(draft: IntentDraft) {
-    if (busy) return;
+    if (busy || !editing || closed || !mayWrite) return;
     setBusy(true);
     setError("");
-    const written = await writeIntent(named, draft);
+    const written = await writeIntent(named, {
+      ...draft,
+      etag: editing.etag,
+      // Preserve exact JSON numbers when only the summary changed.
+      document: JSON.stringify(draft.document) === JSON.stringify(editing.document)
+        ? undefined
+        : draft.document,
+    });
     setBusy(false);
     if (!written.ok) {
-      setError(errorMessage(written.error));
+      setError(written.error.code === "PRECONDITION_FAILED"
+        ? "The intent changed. Copy your edits before reloading the latest version."
+        : errorMessage(written.error));
       return;
     }
-    setWriting(false);
+    setEditing(undefined);
     await cache.invalidateQueries();
   }
 
@@ -151,7 +162,7 @@ export function OneIntent({
             </span>
           )}
         </div>
-        {!writing && (
+        {(!writing || closed) && (
           <PageActions>
             {!closed && mayMove && (
               <StatusSelect
@@ -176,13 +187,13 @@ export function OneIntent({
                 onChange={(value) => void changeState(value)}
               />
             )}
-            {mayWrite && !closed && !writing && (
+            {mayWrite && !closed && (
               <Button
                 variant="quiet"
                 type="submit"
                 disabled={busy}
                 onClick={() => {
-                  setWriting(true);
+                  setEditing(intentData);
                   if (compact) setShowComments(false);
                   setError("");
                 }}
@@ -202,13 +213,14 @@ export function OneIntent({
             )}
           </PageActions>
         )}
-        {writing && !closed && (
+        {editing && (
           <IntentEditor
-            initial={intentData}
+            initial={editing}
+            readOnly={closed || !mayWrite}
             busy={busy}
             save={(draft) => void rewrite(draft)}
             cancel={() => {
-              setWriting(false);
+              setEditing(undefined);
               setError("");
             }}
           />
@@ -549,28 +561,23 @@ function Section({
   written: DocumentSection;
   id: string;
 }): ReactElement {
-  if (written.open === true) {
-    return (
-      <div className="doc__s" id={id}>
-        <div className="open">
-          <span className="open__k">{written.title}</span>
-          {written.body !== undefined && <MarkdownText>{written.body}</MarkdownText>}
-        </div>
-      </div>
-    );
-  }
-  return (
-    <div className="doc__s" id={id}>
-      <span className="doc__k">{written.title}</span>
+  const content = (
+    <>
+      <span className={written.open ? "open__k" : "doc__k"}>{written.title}</span>
       {written.body !== undefined && <MarkdownText>{written.body}</MarkdownText>}
       {written.data !== undefined && <RecordedData value={written.data} />}
       {written.items !== undefined && (
         <ul className="crit">
-          {written.items.map((item) => (
-            <li key={item}><MarkdownText>{item}</MarkdownText></li>
+          {written.items.map((item, index) => (
+            <li key={index}><MarkdownText>{item}</MarkdownText></li>
           ))}
         </ul>
       )}
+    </>
+  );
+  return (
+    <div className="doc__s" id={id}>
+      {written.open ? <div className="open">{content}</div> : content}
     </div>
   );
 }

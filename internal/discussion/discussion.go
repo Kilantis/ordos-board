@@ -19,7 +19,7 @@ type Thread struct {
 	ID string `json:"id"`
 }
 
-// ThreadKind separates the two things a conversation can be about.
+// ThreadKind identifies the parent resource.
 type ThreadKind string
 
 const (
@@ -31,7 +31,7 @@ const (
 	OfTopic ThreadKind = "topic"
 )
 
-// Valid reports whether the kind is one a conversation can hang on.
+// Valid reports whether the thread kind is supported.
 func (k ThreadKind) Valid() bool { return k == OfIntent || k == OfTopic }
 
 // Author records the account ID, kind and display name at the time of writing.
@@ -47,8 +47,7 @@ type Comment struct {
 	Thread Thread `json:"thread"`
 	Author Author `json:"author"`
 	Text   string `json:"text"`
-	// Context names the proof a comment was written from, when it was written
-	// from one. The conversation is the intent's either way.
+	// Context identifies the proof discussed in an intent comment.
 	Context string `json:"context,omitempty"`
 	// Step is the workflow step that produced an automated comment.
 	Step string `json:"step,omitempty"`
@@ -61,8 +60,7 @@ type Comment struct {
 	Edited *time.Time `json:"edited,omitempty"`
 }
 
-// A Topic is a brainstorm: a conversation that is not about one intent. It is
-// created by its first message, which is also what names it.
+// A Topic is an independent conversation with an explicit or message-derived title.
 type Topic struct {
 	ID       string    `json:"id"`
 	Title    string    `json:"title"`

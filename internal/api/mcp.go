@@ -90,6 +90,9 @@ func (s *Server) mountMCP() error {
 	return nil
 }
 
+// toolHeaders are the request headers a tool call can set.
+var toolHeaders = map[string]bool{"Idempotency-Key": true, "If-Match": true}
+
 func mcpSchema(op *huma.Operation, definitions map[string]any) (map[string]any, error) {
 	properties := map[string]any{}
 	required := []string{}
@@ -97,7 +100,7 @@ func mcpSchema(op *huma.Operation, definitions map[string]any) (map[string]any, 
 		params := map[string]any{}
 		mandatory := []string{}
 		for _, p := range op.Parameters {
-			if p.In != location || (location == "header" && p.Name != "Idempotency-Key") {
+			if p.In != location || location == "header" && !toolHeaders[p.Name] {
 				continue
 			}
 			params[p.Name] = p.Schema
@@ -231,7 +234,7 @@ func (s *Server) callMCP(ctx context.Context, request *mcp.CallToolRequest, meth
 	for key, value := range args.Header {
 		allowed := false
 		for _, parameter := range op.Parameters {
-			if parameter.In == "header" && parameter.Name == "Idempotency-Key" && key == parameter.Name {
+			if parameter.In == "header" && toolHeaders[key] && key == parameter.Name {
 				allowed = true
 			}
 		}

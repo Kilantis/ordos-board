@@ -67,7 +67,8 @@ overrides it. See [configuration](configuration.md).
 
 ## Updates and recovery
 
-Stop the server, replace the binary and restart. Pending migrations run
+Stop the server and [back up the installation](storage.md#backup) before
+replacing the binary. Restart the server. Pending migrations run
 automatically. A local lock beside SQLite protects startup and recovery
 preparation. A competing preparation fails; retry after the first finishes.
 The lock does not make the disk store usable by several running servers.
@@ -82,8 +83,11 @@ stop the server, set `initial-password` in its configured secrets file and run:
 /path/to/bin/ordos-board recover-admin admin --config config.yaml
 ```
 
-This creates or restores an administrator and revokes their sessions.
-Recovery requires local access to the configuration and database.
+Recovery requires an existing database: check the working directory and database
+path first. The command creates a missing user or enables an existing one,
+replaces their roles with `admin`, sets the password and revokes their sessions.
+It keeps their display name.
+Remove `initial-password` from the secrets file after recovery.
 
 ## Kubernetes
 

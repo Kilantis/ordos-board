@@ -32,8 +32,6 @@ func TestTopicHoldsItsOwnConversation(t *testing.T) {
 	}
 }
 
-// A brainstorm that was put away should not come back on its own, and writing
-// to it is deliberate.
 func TestArchivedTopicIsPutAway(t *testing.T) {
 	s := open(t)
 	topic, err := s.StartTopic(t.Context(), "", "An idea", "", discussion.Author{}, time.Now())
@@ -48,14 +46,14 @@ func TestArchivedTopicIsPutAway(t *testing.T) {
 	if !errors.Is(err, store.ErrArchived) {
 		t.Errorf("writing to an archived topic: got %v, want a refusal", err)
 	}
-	open, _, err := s.TopicPage(t.Context(), false, "", "", 50)
+	open, _, err := s.TopicPage(t.Context(), false, true, "", "", 50)
 	if err != nil {
 		t.Fatalf("listing the open topics: %v", err)
 	}
 	if len(open) != 0 {
 		t.Errorf("an archived topic is still listed: %v", open)
 	}
-	archived, _, err := s.TopicPage(t.Context(), true, "", "", 50)
+	archived, _, err := s.TopicPage(t.Context(), true, true, "", "", 50)
 	if err != nil || len(archived) != 1 {
 		t.Errorf("the archived topics are %v (%v)", archived, err)
 	}

@@ -2,6 +2,9 @@ package api
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/json"
+	"fmt"
 	"net/http"
 	"time"
 
@@ -42,11 +45,44 @@ type webhookInput struct {
 	Webhook string `path:"webhook"`
 }
 
-type webhookOutput struct{ Body calls.Call }
+type webhookView struct {
+	calls.Call
+	ETag string `json:"etag"`
+}
+
+func viewWebhook(call calls.Call) webhookView {
+	// All fields are strings or booleans.
+	encoded, _ := json.Marshal(call)
+	return webhookView{Call: call, ETag: fmt.Sprintf(`"%x"`, sha256.Sum256(encoded))}
+}
+
+// checkWebhookVersion refuses a webhook that changed since expected was read.
+// Without it, any version will do.
+func checkWebhookVersion(call calls.Call, expected string) error {
+	if expected != "" && expected != viewWebhook(call).ETag {
+		return NewError(PreconditionFailed, "This webhook changed. Reload it before continuing.")
+	}
+	return nil
+}
+
+type webhookOutput struct {
+	ETag string `header:"ETag"`
+	Body webhookView
+}
+
+func webhookResponse(call calls.Call) *webhookOutput {
+	view := viewWebhook(call)
+	return &webhookOutput{ETag: view.ETag, Body: view}
+}
+
+type deleteWebhookInput struct {
+	Webhook string `path:"webhook"`
+	IfMatch string `header:"If-Match" doc:"Refuse any other version of the webhook."`
+}
 
 type webhooksOutput struct {
 	Body struct {
-		Items []calls.Call `json:"items"`
+		Items []webhookView `json:"items"`
 	}
 }
 
@@ -55,6 +91,7 @@ type writeWebhookInput struct {
 }
 
 type updateWebhookInput struct {
+	IfMatch string `header:"If-Match" doc:"Refuse any other version of the webhook."`
 	Webhook string `path:"webhook"`
 	Body    calls.Call
 }
@@ -123,9 +160,9 @@ func (s *Server) mountInstallation(group huma.API) {
 			return nil, s.apiError(ctx, "read the webhooks", err)
 		}
 		answer := &webhooksOutput{}
-		answer.Body.Items = current.Calls
-		if answer.Body.Items == nil {
-			answer.Body.Items = []calls.Call{}
+		answer.Body.Items = make([]webhookView, len(current.Calls))
+		for i, call := range current.Calls {
+			answer.Body.Items[i] = viewWebhook(call)
 		}
 		return answer, nil
 	})
@@ -140,7 +177,7 @@ func (s *Server) mountInstallation(group huma.API) {
 		}
 		for _, call := range current.Calls {
 			if call.ID == in.Webhook {
-				return &webhookOutput{Body: call}, nil
+				return webhookResponse(call), nil
 			}
 		}
 		return nil, NewErrorf(NotFound, "no webhook is configured as %s", truncateDiagnostic(in.Webhook))
@@ -164,7 +201,7 @@ func (s *Server) mountInstallation(group huma.API) {
 		if err != nil {
 			return nil, err
 		}
-		return &webhookOutput{Body: call}, nil
+		return webhookResponse(call), nil
 	})
 
 	mount(group, access.WebhooksUpdate, huma.Operation{
@@ -176,6 +213,9 @@ func (s *Server) mountInstallation(group huma.API) {
 		err := s.changeConfiguration(ctx, "change the webhook", func(current *configuration.Configuration) error {
 			for at := range current.Calls {
 				if current.Calls[at].ID == in.Webhook {
+					if err := checkWebhookVersion(current.Calls[at], in.IfMatch); err != nil {
+						return err
+					}
 					current.Calls[at] = call
 					return nil
 				}
@@ -185,18 +225,20 @@ func (s *Server) mountInstallation(group huma.API) {
 		if err != nil {
 			return nil, err
 		}
-		return &webhookOutput{Body: call}, nil
+		return webhookResponse(call), nil
 	})
 
 	mount(group, access.WebhooksDelete, huma.Operation{
 		OperationID: "delete-webhook", Method: http.MethodDelete, Path: "/webhooks/{webhook}",
 		Summary: "Remove a configured webhook", DefaultStatus: http.StatusNoContent,
-	}, func(ctx context.Context, in *webhookInput) (*struct{}, error) {
+	}, func(ctx context.Context, in *deleteWebhookInput) (*struct{}, error) {
 		return nil, s.changeConfiguration(ctx, "remove the webhook", func(current *configuration.Configuration) error {
 			kept := make([]calls.Call, 0, len(current.Calls))
 			for _, call := range current.Calls {
 				if call.ID != in.Webhook {
 					kept = append(kept, call)
+				} else if err := checkWebhookVersion(call, in.IfMatch); err != nil {
+					return err
 				}
 			}
 			if len(kept) == len(current.Calls) {

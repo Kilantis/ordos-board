@@ -1,5 +1,4 @@
-// Package store persists conversations: comments, the topics some of them hang
-// on, the files attached to them, and how far each person has read.
+// Package store persists topics, comments, attachment metadata and read markers.
 package store
 
 import (
@@ -44,8 +43,7 @@ var (
 	// ErrTopicExists reports starting a topic under an identifier already taken.
 	ErrTopicExists = errors.New("a topic with this identifier already exists")
 
-	// ErrArchived reports writing to a topic that has been archived. Reopening
-	// it is deliberate, which is the point of archiving one.
+	// ErrArchived indicates that a topic must be reopened before posting.
 	ErrArchived = errors.New("this topic is archived; reopen it before adding a message")
 )
 
@@ -89,7 +87,7 @@ func checkComment(comment discussion.Comment, attachments []string) error {
 		return err
 	}
 	if !comment.Thread.About.Valid() || comment.Thread.ID == "" {
-		return fmt.Errorf("field thread: a comment hangs on an intent or a topic")
+		return fmt.Errorf("field thread: expected an intent or topic ID")
 	}
 	if len(attachments) > discussion.MaxFilesPerComment {
 		return fmt.Errorf("field files: at most %d attachments, got %d",
@@ -127,8 +125,7 @@ func writeComment(ctx context.Context, tx *sql.Tx, comment discussion.Comment, a
 			if !bytes.Equal(saved, fingerprint[:]) {
 				return "", db.ErrIdempotency
 			}
-			comment.ID = id
-			return comment.ID, nil
+			return id, nil
 		}
 		if !errors.Is(err, sql.ErrNoRows) {
 			return "", err
@@ -181,8 +178,7 @@ func writeComment(ctx context.Context, tx *sql.Tx, comment discussion.Comment, a
 	return comment.ID, nil
 }
 
-// Edit replaces a comment's text and records when. It does not move the comment
-// in the conversation: a message stays where it was said.
+// Edit updates the text and edit timestamp without changing the original posting time.
 func (s *Store) Edit(ctx context.Context, id, text string, now time.Time) (discussion.Comment, error) {
 	if err := discussion.CheckText(text); err != nil {
 		return discussion.Comment{}, err
@@ -208,8 +204,7 @@ func (s *Store) Edit(ctx context.Context, id, text string, now time.Time) (discu
 	return s.Comment(ctx, id)
 }
 
-// Delete removes one comment and the attachments' references to it. The files
-// themselves stay: somebody uploaded them, and another comment may name them.
+// Delete removes a comment and its attachment links. Other comments may share the same files.
 func (s *Store) Delete(ctx context.Context, id string) error {
 	return s.database.Write(ctx, func(tx *sql.Tx) error {
 		result, err := tx.ExecContext(ctx, "DELETE FROM comments WHERE id = ?", id)
@@ -347,8 +342,7 @@ func (s *Store) Count(ctx context.Context, thread discussion.Thread) (int, error
 	return total, err
 }
 
-// CountsOf returns how many comments each of several intents' threads holds,
-// which is what a roadmap shows without asking once per row.
+// CountsOf counts comments for multiple threads in one query.
 func (s *Store) CountsOf(ctx context.Context, about discussion.ThreadKind, ids []string) (map[string]int, error) {
 	counts := map[string]int{}
 	if len(ids) == 0 {
@@ -377,21 +371,6 @@ func (s *Store) CountsOf(ctx context.Context, about discussion.ThreadKind, ids [
 		return rows.Err()
 	})
 	return counts, err
-}
-
-// DeleteThread removes a conversation and everything hanging on it. It is what
-// deleting an intent or a topic calls; a comment does not outlive what it was
-// about.
-func (s *Store) DeleteThread(ctx context.Context, thread discussion.Thread) error {
-	return s.database.Write(ctx, func(tx *sql.Tx) error {
-		if _, err := tx.ExecContext(ctx, "DELETE FROM comments WHERE thread_about = ? AND thread_id = ?",
-			string(thread.About), thread.ID); err != nil {
-			return err
-		}
-		_, err := tx.ExecContext(ctx, "DELETE FROM thread_reading WHERE thread_about = ? AND thread_id = ?",
-			string(thread.About), thread.ID)
-		return err
-	})
 }
 
 // selectComment reads a comment and the author recorded with it.

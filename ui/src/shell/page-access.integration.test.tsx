@@ -74,3 +74,13 @@ test("the kanban needs the process to build its columns", async () => {
     "permission",
   );
 });
+
+test("the runs list needs access to its intent details", async () => {
+  start();
+  allows("runs.list");
+  const requests = vi.fn(fetch);
+  vi.stubGlobal("fetch", requests);
+  opened("/runs");
+  await screen.findByText("You do not have permission to view this page.");
+  expect(requests.mock.calls.some(([url]) => String(url).includes("/api/v1/runs"))).toBe(false);
+});

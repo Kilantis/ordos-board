@@ -1,3 +1,4 @@
+import { useStorageKey } from "../shell/queries";
 import {
   Breadcrumbs as SharedBreadcrumbs,
   type BreadcrumbItem,
@@ -85,11 +86,13 @@ export function Breadcrumbs() {
           current,
         ]
       : [current];
+  const storageKey = useStorageKey();
+  const historyKey = storageKey("ordos-board-breadcrumb-trail");
   const [history, setHistory] = useState<{ href: string; trail: Crumb[] }>(
     () => {
       try {
         const saved = JSON.parse(
-          sessionStorage.getItem("ordos-board-breadcrumb-trail") ?? "null",
+          sessionStorage.getItem(historyKey) ?? "null",
         );
         if (
           saved?.href === location.href &&
@@ -122,11 +125,11 @@ export function Breadcrumbs() {
   }
   useEffect(() => {
     try {
-      sessionStorage.setItem("ordos-board-breadcrumb-trail", JSON.stringify(history));
+      sessionStorage.setItem(historyKey, JSON.stringify(history));
     } catch {
       /* Navigation also works without storage. */
     }
-  }, [history]);
+  }, [history, historyKey]);
   const proof =
     destination?.path === "/intents" && location.search.tab === "proof";
   const items: (BreadcrumbItem & { search?: Record<string, unknown> })[] = [

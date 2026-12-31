@@ -23,7 +23,7 @@ export function callYaml(call: Webhook): string {
     authentication: call.authentication,
     audience: call.audience ?? "",
     enabled: call.enabled,
-    body: call.body.trim() ? JSON.parse(call.body) : {},
+    body: call.body.trim() ? JSON.parse(call.body) : undefined,
   });
 }
 
@@ -68,6 +68,6 @@ export function parseCallYaml(source: string, original: Webhook): Webhook {
     authentication: read.authentication,
     enabled: read.enabled,
     audience: (read.audience as string) || undefined,
-    body: JSON.stringify(read.body ?? {}, null, 2),
+    body: read.body === undefined ? "" : JSON.stringify(read.body, null, 2),
   };
 }

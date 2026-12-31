@@ -56,7 +56,7 @@ func bindingSet(allowMissing bool) verbFunc {
 		if err := parseRemoteFlags(flags, out, args); err != nil {
 			return err
 		}
-		if flags.NArg() != 1 {
+		if flags.NArg() != 1 || len(roles.values) == 0 {
 			return fmt.Errorf("usage: ordos-board iam-binding create|update <principal> --role R (repeatable)")
 		}
 		body := map[string]any{"roles": roles.orEmpty()}
@@ -73,7 +73,7 @@ func bindingSet(allowMissing bool) verbFunc {
 			if err := c.callHeaders(ctx, http.MethodGet, path, nil, nil, nil, nil, &responseHeaders); err != nil {
 				return err
 			}
-			headers.Set("If-Match", responseHeaders.Get("ETag"))
+			headers.Set("If-Match", versionOf(responseHeaders))
 		}
 		var result any
 		if err := c.callHeaders(ctx, http.MethodPut, path, query, body, &result, headers, nil); err != nil {

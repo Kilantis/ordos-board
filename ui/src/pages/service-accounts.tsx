@@ -315,6 +315,7 @@ function Account({
   // saving never reverts another administrator's change to them.
   const [nameDraft, setName] = useState<string>();
   const [enabledDraft, setEnabled] = useState<boolean>();
+  const mayAssign = useAllowed()("list-iam-bindings");
   const name = nameDraft ?? account.name;
   const enabled = enabledDraft ?? account.enabled;
   const [confirming, setConfirming] = useState(false);
@@ -346,8 +347,8 @@ function Account({
       onClose={onClose}
     >
       <p className="iam-caption">
-        Roles: {rolesLabel(account.roles)} ·{" "}
-        <Link to="/iam/assignments">Change in Assignments</Link>
+        Roles: {rolesLabel(account.roles)}
+        {mayAssign && <> · <Link to="/iam/assignments">Change in Assignments</Link></>}
       </p>
       {mayUpdate ? (
         <form
@@ -475,7 +476,7 @@ function Keys({
                   `ordos-board-${account}-credentials.json`,
                   JSON.stringify(generated.credentials, null, 2),
                 );
-                return "Credentials downloaded. Keep this file: the private key cannot be retrieved again.";
+                return "Check your downloads and keep the credentials file safe. The private key cannot be retrieved again.";
               })
             }
           >
@@ -574,5 +575,5 @@ function download(name: string, content: string): void {
   document.body.append(link);
   link.click();
   link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 0);
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }

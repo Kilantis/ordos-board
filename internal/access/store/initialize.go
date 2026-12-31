@@ -15,9 +15,8 @@ import (
 // The marker survives account deletion and prevents startup from restoring old credentials.
 func (s *Store) InitializeAdministrator(ctx context.Context, id, password string) error {
 	return s.database.Write(ctx, func(tx *sql.Tx) error {
-		table := "identity_initialization"
 		var done bool
-		if err := tx.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM "+table+")").Scan(&done); err != nil {
+		if err := tx.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM identity_initialization)").Scan(&done); err != nil {
 			return err
 		}
 		if done {
@@ -45,7 +44,7 @@ func (s *Store) InitializeAdministrator(ctx context.Context, id, password string
 				return err
 			}
 		}
-		_, err := tx.ExecContext(ctx, "INSERT INTO "+table+" VALUES (1)")
+		_, err := tx.ExecContext(ctx, "INSERT INTO identity_initialization VALUES (1)")
 		return err
 	})
 }

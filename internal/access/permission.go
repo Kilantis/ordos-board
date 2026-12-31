@@ -10,10 +10,7 @@ import (
 // must also pass Valid. The name appears in API refusals.
 type Permission string
 
-// The permissions of the tracker's operations. Signing in, reading your own
-// session, changing your own password, reading and writing your own reading
-// markers and the health check declare none: see
-// docs/security.md for why each of those is outside this list.
+// Read markers require the corresponding list permission.
 const (
 	IntentsList   Permission = "intents.list"
 	IntentsGet    Permission = "intents.get"

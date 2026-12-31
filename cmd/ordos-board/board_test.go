@@ -272,3 +272,39 @@ func TestRestoredDatabaseRequiresItsOriginalEncryptionKey(t *testing.T) {
 		t.Fatalf("restoration changed signing credentials: %v", err)
 	}
 }
+
+func TestRecoverAdminRequiresAnExistingDatabase(t *testing.T) {
+	directory := working(t)
+	t.Chdir(directory)
+	write(t, directory, "secrets.yaml", "initial-password: replacement-password\n")
+	recoverAdmin := func() error { return run([]string{"recover-admin", "ana"}) }
+	if err := recoverAdmin(); err == nil {
+		t.Error("recovery created an installation")
+	}
+	for _, p := range []string{"data/ordos-board.db", "data/.encryption-key", "data/store/listing.db"} {
+		if _, err := os.Stat(p); !os.IsNotExist(err) {
+			t.Errorf("recovery created %s", p)
+		}
+	}
+	b, err := open(t.Context(), directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := b.accounts.InitializeAdministrator(t.Context(), "ana", "original-password"); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := recoverAdmin(); err != nil {
+		t.Fatal(err)
+	}
+	b, err = open(t.Context(), directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer b.Close()
+	if _, err := b.accounts.Login(t.Context(), "ana", "replacement-password", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+}

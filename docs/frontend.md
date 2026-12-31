@@ -64,10 +64,13 @@ Runtime settings and workflow edits submit the configuration version they read.
 State transitions submit the observed state, so a concurrent transition is
 rejected. A federation edit starts from the version read with its ETag; saving
 after another change to that federation is refused, and the editor says so.
-Webhook updates, intent documents and dependency replacements have no client
-version precondition; simultaneous edits can overwrite each other. Dependency
-changes read the current set before replacing it, but those two requests are not
-an atomic operation. Leaving unsaved settings requires confirmation. Webhooks
+Intent edits, webhook edits and webhook deletions also send the ETag of the
+version the user opened; a conflict leaves the draft in the editor. Dependency
+changes read the current set before replacing it in a second request, so
+simultaneous changes can overwrite each other.
+
+Comment drafts, new brainstorms and breadcrumb history are stored per account
+in the current tab. Leaving unsaved settings requires confirmation. Webhooks
 open from a searchable list; Reset YAML restores the last valid webhook without
 discarding other settings edits. IAM separates users, service accounts, role
 assignments and built-in roles. Collapsed navigation shows one icon per section;
