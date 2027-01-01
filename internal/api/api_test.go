@@ -29,7 +29,7 @@ import (
 	intentStore "code.kilantis.com/ordos-board/internal/intent/store"
 	notificationStore "code.kilantis.com/ordos-board/internal/notification/store"
 	proofStore "code.kilantis.com/ordos-board/internal/proof/store"
-	"code.kilantis.com/ordos-board/internal/storage"
+	"code.kilantis.com/ordos-board/internal/storage/storetest"
 )
 
 const origin = "https://ordos-board.example.net"
@@ -63,11 +63,7 @@ func serve(t *testing.T) *board {
 			t.Fatalf("migrating %s: %v", name, err)
 		}
 	}
-	objects, err := storage.OnDisk(storage.Disk{Path: t.TempDir()})
-	if err != nil {
-		t.Fatalf("opening the object store: %v", err)
-	}
-	t.Cleanup(func() { objects.Close() })
+	objects := storetest.Open(t)
 
 	// Use the ORD prefix so tests can predict assigned intent IDs.
 	config := configurationStore.New(database)

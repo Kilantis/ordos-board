@@ -4,6 +4,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -13,14 +14,26 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"code.kilantis.com/ordos-board/internal/storage/storetest"
 )
+
+// serveBucket starts a test bucket and returns the config.yaml and secrets.yaml
+// sections that select it.
+func serveBucket(t *testing.T) (config, secrets string) {
+	t.Helper()
+	s := storetest.Start(t).Settings()
+	return fmt.Sprintf("store:\n  s3: {endpoint: %q, bucket: %q, region: %q}\n", s.Endpoint, s.Bucket, s.Region),
+		fmt.Sprintf("store:\n  s3: {access-key: %q, secret-key: %q}\n", s.AccessKey, s.SecretKey)
+}
 
 // working writes a board's working directory. HTTPS is disabled because these
 // tests call the handler directly.
 func working(t *testing.T) string {
 	t.Helper()
+	store, credentials := serveBucket(t)
 	directory := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(directory, "data", "store"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(directory, "data"), 0o755); err != nil {
 		t.Fatalf("preparing the working directory: %v", err)
 	}
 	write(t, directory, "config.yaml", `
@@ -30,11 +43,8 @@ https: false
 database:
   sqlite:
     path: data/ordos-board.db
-store:
-  disk:
-    path: data/store
-`)
-	write(t, directory, "secrets.yaml", "store:\n")
+`+store)
+	write(t, directory, "secrets.yaml", credentials)
 	return directory
 }
 
@@ -150,18 +160,11 @@ func TestTheInterfaceIsServedBesideTheAPI(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(built, "assets", "app.js"), []byte("// built"), 0o600); err != nil {
 		t.Fatalf("writing the built asset: %v", err)
 	}
-	write(t, directory, "config.yaml", `
-listen: 127.0.0.1:0
-api-url: https://ordos-board.example.net
-https: false
-interface: interface
-database:
-  sqlite:
-    path: data/ordos-board.db
-store:
-  disk:
-    path: data/store
-`)
+	config, err := os.ReadFile(filepath.Join(directory, "config.yaml"))
+	if err != nil {
+		t.Fatalf("reading the configuration: %v", err)
+	}
+	write(t, directory, "config.yaml", string(config)+"interface: interface\n")
 	board, err := open(t.Context(), directory)
 	if err != nil {
 		t.Fatalf("opening the board: %v", err)
@@ -265,12 +268,16 @@ func TestRestoredDatabaseRequiresItsOriginalEncryptionKey(t *testing.T) {
 func TestRecoverAdminRequiresAnExistingDatabase(t *testing.T) {
 	directory := working(t)
 	t.Chdir(directory)
-	write(t, directory, "secrets.yaml", "initial-password: replacement-password\n")
+	credentials, err := os.ReadFile(filepath.Join(directory, "secrets.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, directory, "secrets.yaml", "initial-password: replacement-password\n"+string(credentials))
 	recoverAdmin := func() error { return run([]string{"recover-admin", "ana"}) }
 	if err := recoverAdmin(); err == nil {
 		t.Error("recovery created an installation")
 	}
-	for _, p := range []string{"data/ordos-board.db", "data/.encryption-key", "data/store/listing.db"} {
+	for _, p := range []string{"data/ordos-board.db", "data/.encryption-key"} {
 		if _, err := os.Stat(p); !os.IsNotExist(err) {
 			t.Errorf("recovery created %s", p)
 		}

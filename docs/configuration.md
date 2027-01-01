@@ -21,14 +21,13 @@ Start with [the examples](../examples/).
 | `database.sqlite.path` | SQLite database file; default `data-directory/ordos-board.db` when `database` is omitted |
 | `database.sqlite.readers` | Read connection limit; defaults to at least two |
 | `database.sqlite.wait` | SQLite lock timeout; default `5s` |
-| `store.disk.path` | Directory for objects and their index, created at startup |
-| `store.disk.wait` | Startup lock timeout; absent or zero means `5s` |
-| `store.s3.endpoint`, `bucket`, `region` | Alternative S3 storage settings |
+| `store.s3.endpoint` | Required URL of the S3 service, including `http://` or `https://` |
+| `store.s3.bucket` | Required existing bucket, dedicated to this board |
+| `store.s3.region` | As required by the S3 service |
 
-Omitting `store` selects disk at `data-directory/store`. Otherwise choose one
-backend. All relative paths use the process working directory, even if the
-configuration file is elsewhere. An S3 bucket must already exist. For S3, put `store.s3.access-key` and `store.s3.secret-key` in
-`secrets.yaml`.
+Put the bucket's credentials in `secrets.yaml`, as `store.s3.access-key` and
+`store.s3.secret-key`. Both are required. All relative paths use the process
+working directory, even if the configuration file is elsewhere.
 
 ### Multiple listen addresses
 

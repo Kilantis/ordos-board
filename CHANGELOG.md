@@ -22,6 +22,11 @@ No version has been released yet.
 
 ### Changed
 
+- Attachments and proofs require an S3-compatible bucket. `store.s3` is now
+  required in `config.yaml`; the local `store.disk` and its default no longer
+  exist. Files kept on disk are not copied to a bucket. The Docker example
+  includes an S3 server, and the Helm chart requires `store.endpoint` and
+  `store.bucket`.
 - Building requires Go 1.27.5 and Node.js 26.
 - `GET /iam/roles` now requires `iam.roles.list` and returns only `name` and
   `builtin` for each role. To read permissions, use `GET /iam/roles/{name}`

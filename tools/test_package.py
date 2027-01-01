@@ -79,6 +79,7 @@ class DistributionTests(unittest.TestCase):
                 self.assertEqual(archive.extractfile('ordos-board-linux-amd64/NOTICE').read(), b'notice')
                 self.assertEqual(archive.extractfile('ordos-board-linux-amd64/THIRD_PARTY_NOTICES.txt').read(), b'dependency notices')
                 self.assertIn('ordos-board-linux-amd64/examples/docker/compose.yaml', names)
+                self.assertIn('ordos-board-linux-amd64/examples/docker/objects.env', names)
                 self.assertFalse(any('/data' in name or name.endswith('/.env') for name in names))
 
     def test_rejects_a_version_other_than_the_build(self):

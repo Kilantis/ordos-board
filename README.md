@@ -7,7 +7,7 @@ through states you configure, and discuss them in comments and topics.
 Automated clients can submit proofs and report workflow runs.
 
 One Go process serves the web interface and API, with state in SQLite and files
-on disk or S3. Use it on its own or connect it to
+in an S3 bucket. Use it on its own or connect it to
 [ordos](https://github.com/Kilantis/ordos) to run workflows for your intents.
 
 ## Try it

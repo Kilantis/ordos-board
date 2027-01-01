@@ -12,7 +12,7 @@ import (
 	"code.kilantis.com/ordos-board/internal/db"
 	"code.kilantis.com/ordos-board/internal/discussion"
 	"code.kilantis.com/ordos-board/internal/discussion/store"
-	"code.kilantis.com/ordos-board/internal/storage"
+	"code.kilantis.com/ordos-board/internal/storage/storetest"
 )
 
 // open returns a discussion store on a real database and object store.
@@ -30,11 +30,7 @@ func open(t *testing.T) *store.Store {
 	if err := database.Migrate(t.Context(), name, schema); err != nil {
 		t.Fatalf("migrating the schema: %v", err)
 	}
-	objects, err := storage.OnDisk(storage.Disk{Path: t.TempDir()})
-	if err != nil {
-		t.Fatalf("opening the object store: %v", err)
-	}
-	t.Cleanup(func() { objects.Close() })
+	objects := storetest.Open(t)
 	return store.New(database, objects.Files())
 }
 

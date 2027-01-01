@@ -30,7 +30,7 @@ The Go module is at the repository root.
 | `configuration` | Editable workflow and webhook configuration |
 | `settings` | Startup YAML files |
 | `validate` | Shared field-validation errors |
-| `db`, `storage` | SQLite and disk/S3 infrastructure |
+| `db`, `storage` | SQLite and S3 infrastructure |
 
 Each domain's `store` package owns its SQL queries and migrations. Handlers use
 concrete stores; HTTP types and SQL stay out of domain calculations.
