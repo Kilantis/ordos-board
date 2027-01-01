@@ -5,11 +5,11 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"net/http"
-	"net/url"
 	"os"
 	"strings"
 	"time"
@@ -19,17 +19,12 @@ import (
 	"code.kilantis.com/ordos-board/internal/access"
 )
 
-// loginCommand signs in to a remote ordos-board server and stores the resulting
-// credential locally, the same way every other remote command reads it. A
-// person authenticates with their account and password; a service account
-// authenticates by signing an assertion with a downloaded ServiceCredentials
-// file, mirroring the shape `ordos-board service-account key add` and ordos's own key
-// download already produce.
+// Login stores a browser session or a short-lived service token.
 func loginCommand(ctx context.Context, out io.Writer, args []string) error {
 	flags := flag.NewFlagSet("ordos-board login", flag.ContinueOnError)
 	account := flags.String("account", "", "the account to sign in as (a person's login)")
 	password := flags.String("password", "", "the account's password; prompted for if omitted")
-	credentialsPath := flags.String("credentials", "", "a service account credentials file (from `ordos-board service-account key add`), instead of a person's password")
+	credentialsPath := flags.String("credentials", "", "service account credentials `FILE` written by ordos-board service-account key generate")
 	flags.Usage = func() {
 		fmt.Fprint(flags.Output(), "Usage: ordos-board login <url> [--account ID] [--password PASS] [--credentials FILE]\n\n"+
 			"Signs in to an ordos-board server and stores the credential for later remote commands.\n\n")
@@ -40,11 +35,14 @@ func loginCommand(ctx context.Context, out io.Writer, args []string) error {
 	}
 	if flags.NArg() != 1 {
 		flags.Usage()
-		return fmt.Errorf("exactly one server url is required")
+		return fmt.Errorf("exactly one server URL is required")
 	}
 	server := strings.TrimSuffix(flags.Arg(0), "/")
-	if _, err := url.ParseRequestURI(server); err != nil {
-		return fmt.Errorf("invalid server url %q: %w", server, err)
+	if err := checkServerOrigin(server); err != nil {
+		return err
+	}
+	if *credentialsPath != "" && (*account != "" || *password != "") {
+		return fmt.Errorf("--credentials cannot be combined with --account or --password")
 	}
 
 	client := &remoteClient{server: server, http: &http.Client{Timeout: 30 * time.Second}}
@@ -80,9 +78,11 @@ func loginCommand(ctx context.Context, out io.Writer, args []string) error {
 		return err
 	}
 
+	// Share the reader so reading a piped account does not discard the password.
+	input := bufio.NewReader(os.Stdin)
 	if *account == "" {
 		fmt.Fprint(out, "Account: ")
-		line, err := readLine()
+		line, err := readLine(input)
 		if err != nil {
 			return err
 		}
@@ -90,7 +90,7 @@ func loginCommand(ctx context.Context, out io.Writer, args []string) error {
 	}
 	if *password == "" {
 		fmt.Fprint(out, "Password: ")
-		read, err := readPassword()
+		read, err := readPassword(input)
 		if err != nil {
 			return err
 		}
@@ -118,10 +118,7 @@ type sessionBody struct {
 	CSRF string `json:"csrf"`
 }
 
-// signIn issues the sign-in request directly, rather than through
-// remoteClient.call, because it needs the session token from Set-Cookie
-// alongside the JSON body — one request, not two, so a rate-limited or
-// otherwise fragile sign-in path is not exercised twice for one login.
+// Read the session cookie and CSRF token from the same login response.
 func signIn(ctx context.Context, client *remoteClient, account, password string) (token string, expires time.Time, body sessionBody, err error) {
 	encoded, err := json.Marshal(map[string]string{"account": account, "password": password})
 	if err != nil {
@@ -168,6 +165,9 @@ func logoutCommand(ctx context.Context, out io.Writer, args []string) error {
 	if err := parseRemoteFlags(flags, out, args); err != nil {
 		return err
 	}
+	if flags.NArg() != 0 {
+		return errors.New("usage: ordos-board logout [--local]")
+	}
 	credential, err := loadCredential()
 	if err != nil {
 		return clearCredential()
@@ -183,23 +183,19 @@ func logoutCommand(ctx context.Context, out io.Writer, args []string) error {
 	return err
 }
 
-// readLine and readPassword isolate terminal interaction so login stays
-// testable without a real terminal.
-var readLine = func() (string, error) {
-	var line string
-	_, err := fmt.Scanln(&line)
-	return line, err
+func readLine(input *bufio.Reader) (string, error) {
+	line, err := input.ReadString('\n')
+	if err == io.EOF && len(line) > 0 {
+		err = nil
+	}
+	// Strip the line ending, preserving spaces that belong to the password.
+	line = strings.TrimSuffix(line, "\n")
+	return strings.TrimSuffix(line, "\r"), err
 }
 
-var readPassword = func() (string, error) {
+func readPassword(input *bufio.Reader) (string, error) {
 	if !term.IsTerminal(int(os.Stdin.Fd())) {
-		line, err := bufio.NewReader(os.Stdin).ReadString('\n')
-		if err == io.EOF && len(line) > 0 {
-			err = nil
-		}
-		// Strip the line ending, preserving spaces that belong to the password.
-		line = strings.TrimSuffix(line, "\n")
-		return strings.TrimSuffix(line, "\r"), err
+		return readLine(input)
 	}
 	read, err := term.ReadPassword(int(os.Stdin.Fd()))
 	return string(read), err

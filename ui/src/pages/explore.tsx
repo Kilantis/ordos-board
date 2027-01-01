@@ -27,11 +27,7 @@ export function Explore({
   named?: string;
 }): ReactElement {
   if (named) return <ExecutionPage named={named} />;
-  return <Browse key={page} view={page} />;
-}
-
-function Browse({ view }: { view: ExplorePage }): ReactElement {
-  return view === "activity" ? <ActivityBrowse /> : <RunsBrowse />;
+  return page === "activity" ? <ActivityBrowse /> : <RunsBrowse />;
 }
 
 function ExecutionPage({ named }: { named: string }) {
@@ -54,6 +50,7 @@ function Empty({ children }: { children: ReactNode }): ReactElement {
 }
 
 function ActivityBrowse(): ReactElement {
+  const mayOpen = useAllowed()("get-intent");
   const [size, setSize] = useState(20);
   const pagination = usePageCursor({ size });
   const query = { cursor: pagination.cursor, size };
@@ -67,7 +64,7 @@ function ActivityBrowse(): ReactElement {
         <Note error>{errorMessage(answer.data.error)}</Note>
       )}
       <p className="muted">
-        Notification feed · {items.length} entries on this page
+        Notification feed · {items.length} {items.length === 1 ? "entry" : "entries"} on this page
       </p>
       <div className="timeline">
         {items.map((item) => (
@@ -78,7 +75,8 @@ function ActivityBrowse(): ReactElement {
               <time dateTime={item.at}>{formatTime(item.at)}</time>
             </div>
             <p>{item.summary}</p>
-            {item.intent && (
+            {item.intent && !mayOpen && <span className="id">{item.intent}</span>}
+            {item.intent && mayOpen && (
               <Link
                 className="intent-link"
                 to="/intents/$intent"
@@ -216,7 +214,7 @@ function Execution({ one }: { one: Intent }): ReactElement {
   return (
     <>
       <PageHeader
-        back={
+        back={can("list-runs") &&
           <Link className="ds-button ds-button--quiet" to="/runs">
             ← Back to executions
           </Link>
@@ -259,7 +257,7 @@ function Execution({ one }: { one: Intent }): ReactElement {
                         ? "This step completed in the recorded execution."
                         : "This is the latest step reported by the board."}
                   </p>
-                  {step.jobs !== undefined && <p>{step.jobs} jobs</p>}
+                  {step.jobs !== undefined && <p>{step.jobs} {step.jobs === 1 ? "job" : "jobs"}</p>}
                 </div>
               </details>
             ))}

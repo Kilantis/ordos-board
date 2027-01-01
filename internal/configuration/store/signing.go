@@ -63,7 +63,11 @@ func (s *SigningKeys) Ensure(ctx context.Context, now time.Time) error {
 // Prepare leaves the active key unchanged until the public key has been registered remotely.
 func (s *SigningKeys) Prepare(ctx context.Context, account string, now time.Time) (configuration.Signing, error) {
 	var out configuration.Signing
-	err := s.database.Write(ctx, func(tx *sql.Tx) error { var err error; out, err = s.generate(ctx, tx, account, false, now); return err })
+	err := s.database.Write(ctx, func(tx *sql.Tx) error {
+		var err error
+		out, err = s.generate(ctx, tx, account, false, now)
+		return err
+	})
 	return out, err
 }
 
@@ -77,11 +81,7 @@ func (s *SigningKeys) Rotate(ctx context.Context, account string, now time.Time)
 		if err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx,
-			"UPDATE outgoing_keys SET active = 0, retired = ? WHERE active = 1 AND id <> ?", db.Moment(now), next.KeyID); err != nil {
-			return err
-		}
-		if _, err := tx.ExecContext(ctx, "UPDATE outgoing_keys SET active = 1, retired = '' WHERE id = ?", next.KeyID); err != nil {
+		if err := activate(ctx, tx, next.KeyID, now); err != nil {
 			return err
 		}
 		out = next
@@ -119,13 +119,17 @@ func (s *SigningKeys) Activate(ctx context.Context, id string, now time.Time) er
 		if err := tx.QueryRowContext(ctx, "SELECT id FROM outgoing_keys WHERE id = ?", id).Scan(&found); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx,
-			"UPDATE outgoing_keys SET active = 0, retired = ? WHERE active = 1 AND id <> ?", db.Moment(now), id); err != nil {
-			return err
-		}
-		_, err := tx.ExecContext(ctx, "UPDATE outgoing_keys SET active = 1, retired = '' WHERE id = ?", id)
-		return err
+		return activate(ctx, tx, id, now)
 	})
+}
+
+func activate(ctx context.Context, tx *sql.Tx, id string, now time.Time) error {
+	if _, err := tx.ExecContext(ctx,
+		"UPDATE outgoing_keys SET active = 0, retired = ? WHERE active = 1 AND id <> ?", db.Moment(now), id); err != nil {
+		return err
+	}
+	_, err := tx.ExecContext(ctx, "UPDATE outgoing_keys SET active = 1, retired = '' WHERE id = ?", id)
+	return err
 }
 
 func (s *SigningKeys) Credentials(ctx context.Context) (access.ServiceCredentials, error) {

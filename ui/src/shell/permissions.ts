@@ -4,10 +4,8 @@ import type { OperationId } from "../api/operations";
 import { useApiQuery } from "./queries";
 
 /**
- * Whether the signed-in caller may call every given API operation, from the
- * permission the contract declares for each. Undefined until the session is
- * read. Pages, controls and fields name the operations they call; the server
- * still checks every request.
+ * Check the permissions for every requested operation once the session loads.
+ * The server enforces permissions independently on each request.
  */
 export function useAllowed() {
   const answer = useApiQuery(["session"], session).data;
@@ -26,11 +24,8 @@ export function useAllowed() {
 export type PageAccess =
   OperationId | { anyOf: OperationId[] } | { allOf: OperationId[] };
 
-/**
- * A route's access, declared once on the route: the navigation offers the
- * page and the page opens only when it is allowed. A route whose sections are
- * chosen by search parameters declares it from them.
- */
+/** Navigation and direct links share the route's access rule. A page with
+ * multiple sections can choose the rule based on its search parameters. */
 export interface RouteAccess {
   access?:
     PageAccess | ((search: Record<string, unknown>) => PageAccess | undefined);
@@ -40,7 +35,7 @@ declare module "@tanstack/react-router" {
   interface StaticDataRouteOption extends RouteAccess {}
 }
 
-/** Whether a page may open; true when it declares no access. */
+/** Routes without an access rule are open to every signed-in user. */
 export function pageAllowed(
   can: ReturnType<typeof useAllowed>,
   declared: RouteAccess["access"],

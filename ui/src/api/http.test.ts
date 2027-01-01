@@ -3,12 +3,12 @@ import { ApiFailure, readAll, setCSRFToken, read, write } from "./http";
 
 afterEach(() => vi.unstubAllGlobals());
 
-/** answered installs a board that answers whatever a test hands it. */
-function answered(...responses: [unknown, number?][]) {
-  const asked: { url: string; init: RequestInit | undefined }[] = [];
+/** Return the supplied responses in order, repeating the last one. */
+function stubResponses(...responses: [unknown, number?][]) {
+  const requests: { url: string; init: RequestInit | undefined }[] = [];
   const queue = [...responses];
   vi.stubGlobal("fetch", (url: string, init?: RequestInit) => {
-    asked.push({ url, init });
+    requests.push({ url, init });
     const [body, status = 200] = queue.length > 1 ? queue.shift()! : queue[0];
     return Promise.resolve(
       new Response(status === 204 ? null : JSON.stringify(body), {
@@ -17,35 +17,33 @@ function answered(...responses: [unknown, number?][]) {
       }),
     );
   });
-  return asked;
+  return requests;
 }
 
 test("a read goes to the board that served the page, with its session", async () => {
-  const asked = answered([{ items: [] }]);
+  const requests = stubResponses([{ items: [] }]);
   await read("/topics", { query: { limit: 50, search: "", archived: false } });
   expect(
-    asked[0].url,
+    requests[0].url,
     "empty filters are omitted; explicit false is preserved",
   ).toBe("/api/v1/topics?limit=50&archived=false");
-  expect(asked[0].init?.credentials).toBe("same-origin");
-  expect(asked[0].init?.redirect, "a redirect is not this board").toBe("error");
+  expect(requests[0].init?.credentials).toBe("same-origin");
+  expect(requests[0].init?.redirect, "a redirect is not this board").toBe("error");
 });
 
-// A change carries the token the board issued with the session: the cookie
-// travels on its own, and the token is what says the request came from here.
-test("a change carries the session token and a read does not", async () => {
+test("writes include the CSRF token and reads omit it", async () => {
   setCSRFToken("a-token");
-  const asked = answered([{}]);
+  const requests = stubResponses([{}]);
   await write("PUT", "/intents/ORD-1/state", { body: { state: "parked" } });
   await read("/intents");
-  expect(new Headers(asked[0].init?.headers).get("X-CSRF-Token")).toBe(
+  expect(new Headers(requests[0].init?.headers).get("X-CSRF-Token")).toBe(
     "a-token",
   );
-  expect(new Headers(asked[1].init?.headers).get("X-CSRF-Token")).toBeNull();
+  expect(new Headers(requests[1].init?.headers).get("X-CSRF-Token")).toBeNull();
 });
 
-test("a refusal keeps its code, its message and its fields", async () => {
-  answered([
+test("a failure keeps its code, its message and its fields", async () => {
+  stubResponses([
     {
       code: "INVALID_ARGUMENT",
       message: "field state: the process does not configure this state",
@@ -60,37 +58,35 @@ test("a refusal keeps its code, its message and its fields", async () => {
     },
     400,
   ]);
-  const refusal = await write("PUT", "/intents/ORD-1/state", {
+  const rejection = await write("PUT", "/intents/ORD-1/state", {
     body: {},
   }).catch((thrown: unknown) => thrown);
-  expect(refusal).toBeInstanceOf(ApiFailure);
-  const failure = refusal as ApiFailure;
+  expect(rejection).toBeInstanceOf(ApiFailure);
+  const failure = rejection as ApiFailure;
+  expect(failure.message).toBe("field state: the process does not configure this state");
   expect(failure.code).toBe("INVALID_ARGUMENT");
   expect(failure.args.state).toBe("reviewing");
   expect(failure.fields[0].field).toBe("state");
   expect(failure.status).toBe(400);
 });
 
-// A session that has expired is a refusal like any other: the interface shows
-// it rather than pretending the board answered something.
-test("an expired session is a refusal the interface can read", async () => {
-  answered([
+test("an expired session preserves the FORBIDDEN error code", async () => {
+  stubResponses([
     { code: "FORBIDDEN", message: "invalid or expired credentials" },
     403,
   ]);
-  const refusal = (await read("/intents").catch(
+  const failure = (await read("/intents").catch(
     (thrown: unknown) => thrown,
   )) as ApiFailure;
-  expect(refusal.code).toBe("FORBIDDEN");
+  expect(failure.code).toBe("FORBIDDEN");
 });
 
-// A board that cannot be reached is not a board answering nonsense.
-test("a board that cannot be reached says so", async () => {
+test("a network failure reports UNREACHABLE", async () => {
   vi.stubGlobal("fetch", () => Promise.reject(new TypeError("network")));
-  const refusal = (await read("/intents").catch(
+  const failure = (await read("/intents").catch(
     (thrown: unknown) => thrown,
   )) as ApiFailure;
-  expect(refusal.code).toBe("UNREACHABLE");
+  expect(failure.code).toBe("UNREACHABLE");
 });
 
 test("a connection lost while reading the body is a transport failure", async () => {
@@ -107,38 +103,36 @@ test("a connection lost while reading the body is a transport failure", async ()
   });
 });
 
-// An answer that is not the JSON it claims to be is a failure, not a value.
 test.each([200, 502])(
   "an unreadable HTTP %i response is a failure",
   async (status) => {
     vi.stubGlobal("fetch", () =>
       Promise.resolve(new Response("<html>gateway</html>", { status })),
     );
-    const refusal = (await read("/intents").catch(
+    const failure = (await read("/intents").catch(
       (thrown: unknown) => thrown,
     )) as ApiFailure;
-    expect(refusal.status).toBe(status);
-    expect(refusal.code).toBe("INTERNAL");
+    expect(failure.status).toBe(status);
+    expect(failure.code).toBe("INTERNAL");
   },
 );
 
-test("nothing is expected back from an answer with no content", async () => {
-  answered([null, 204]);
+test("a 204 response resolves to undefined", async () => {
+  stubResponses([null, 204]);
   await expect(write("DELETE", "/topics/one")).resolves.toBeUndefined();
 });
 
-// A list is read a page at a time, following the board's own cursor.
 test("reading a collection follows the board's pages", async () => {
-  const asked: string[] = [];
+  const requests: string[] = [];
   const pages = [
     { items: [{ id: "one" }], next: "cursor-2" },
     { items: [{ id: "two" }], next: "cursor-3" },
     { items: [{ id: "three" }] },
   ];
   vi.stubGlobal("fetch", (url: string) => {
-    asked.push(url);
+    requests.push(url);
     return Promise.resolve(
-      new Response(JSON.stringify(pages[asked.length - 1]), {
+      new Response(JSON.stringify(pages[requests.length - 1]), {
         status: 200,
         headers: { "Content-Type": "application/json" },
       }),
@@ -146,13 +140,11 @@ test("reading a collection follows the board's pages", async () => {
   });
   const collected = await readAll<{ id: string }>("/users");
   expect(collected.map((one) => one.id)).toEqual(["one", "two", "three"]);
-  expect(asked[1]).toContain("after=cursor-2");
-  expect(asked[2]).toContain("after=cursor-3");
+  expect(requests[1]).toContain("after=cursor-2");
+  expect(requests[2]).toContain("after=cursor-3");
 });
 
-// A board that keeps handing back a cursor does not keep the interface asking
-// forever.
-test("reading a collection stops rather than looping", async () => {
+test("reading a collection stops after 50 pages even if the server keeps returning a cursor", async () => {
   vi.stubGlobal("fetch", () =>
     Promise.resolve(
       new Response(JSON.stringify({ items: [{ id: "one" }], next: "again" }), {

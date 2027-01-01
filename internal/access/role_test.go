@@ -50,7 +50,7 @@ func TestEditorMovesWorkWithoutChangingTheProcess(t *testing.T) {
 		access.TopicsDelete, access.IntentsCommentsUpdate, access.IntentsCommentsDelete,
 	} {
 		if access.RoleEditor.Holds(refused) {
-			t.Errorf("editor holds %s, which belongs to an administrator", refused)
+			t.Errorf("editor unexpectedly holds %s", refused)
 		}
 	}
 	// An editor reads everything a reader reads.
@@ -61,13 +61,13 @@ func TestEditorMovesWorkWithoutChangingTheProcess(t *testing.T) {
 	}
 }
 
-func TestAdminHoldsEverything(t *testing.T) {
-	agentOnly := map[access.Permission]bool{
+func TestAdminExcludesCommentEditsAndDeletions(t *testing.T) {
+	commentEdits := map[access.Permission]bool{
 		access.IntentsCommentsUpdate: true, access.IntentsCommentsDelete: true,
 		access.TopicsCommentsUpdate: true, access.TopicsCommentsDelete: true,
 	}
 	for _, permission := range access.Permissions() {
-		if agentOnly[permission] {
+		if commentEdits[permission] {
 			if access.RoleAdmin.Holds(permission) {
 				t.Errorf("admin must not hold %s", permission)
 			}
@@ -79,8 +79,6 @@ func TestAdminHoldsEverything(t *testing.T) {
 	}
 }
 
-// The integration role is what a push credential holds. A stolen one must not
-// be able to add an account, delete recorded work or reconfigure the board.
 func TestIntegrationHoldsExactlyWhatOrdosReports(t *testing.T) {
 	want := []access.Permission{
 		access.IntentsList, access.IntentsGet, access.IntentsCreate, access.IntentsUpdate,
@@ -93,7 +91,7 @@ func TestIntegrationHoldsExactlyWhatOrdosReports(t *testing.T) {
 		access.IntentsCommentsList, access.IntentsCommentsCreate, access.IntentsCommentsUpdate, access.IntentsCommentsDelete,
 		access.TopicsList, access.TopicsGet, access.TopicsUpdate,
 		access.TopicsCommentsList, access.TopicsCommentsCreate,
-		access.ObjectsGet,
+		access.ObjectsGet, access.ObjectsCreate,
 	}
 	got := access.RoleIntegration.Permissions()
 	slices.Sort(want)

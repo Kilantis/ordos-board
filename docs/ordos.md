@@ -38,8 +38,9 @@ at `POST /api/v1/auth/token` for a five-minute bearer token. See
 [service accounts](security.md#service-accounts) for the assertion's claims.
 
 The `integration` role can create and update intents, transition, close and
-reorder them, file proofs, report runs, and read and write comments. It cannot
-reopen intents or change configuration. See [permissions](security.md#permissions).
+reorder them, file proofs with their screenshots, report runs, and read and write
+comments. It cannot reopen intents or change configuration. See
+[permissions](security.md#permissions).
 
 ordos can also authenticate as a federated identity instead of a service
 account; see [incoming federation](security.md#incoming-federation).
@@ -83,9 +84,10 @@ Two authentication modes identify the board to ordos:
   audience and `api-url` must both be HTTPS origins. See
   [outgoing federation](security.md#outgoing-federation).
 
-Saving a webhook sends nothing. Use **Test** to send a real request, then check
-**Process → Deliveries**. Failed deliveries are retried; see
-[webhooks](configuration.md#webhooks).
+Saving a webhook sends nothing. **Test** sends a real request and displays the
+result immediately. Test requests do not appear in **Process → Deliveries**,
+which tracks automatic deliveries. See [webhooks](configuration.md#webhooks)
+for retry rules.
 
 ## 4. How ordos reports runs
 

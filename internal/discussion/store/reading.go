@@ -12,13 +12,7 @@ import (
 	"code.kilantis.com/ordos-board/internal/discussion"
 )
 
-// Reading a conversation is somebody saying they have read it. Opening a page
-// does not move a marker, and neither does the interface refreshing itself: a
-// question would stop waiting on somebody simply because they walked past it.
-
-// MarkRead records that somebody has read a thread up to a moment. Comments
-// written after it stay unread, including one written while the marker was
-// being saved. A delayed request cannot move the marker backwards.
+// MarkRead advances the account’s read marker. Delayed requests cannot move it backwards.
 func (s *Store) MarkRead(ctx context.Context, account string, thread discussion.Thread, through, now time.Time) error {
 	if !thread.About.Valid() || thread.ID == "" {
 		return fmt.Errorf("field thread: a reading marker belongs to an intent or a topic")
@@ -33,8 +27,7 @@ func (s *Store) MarkRead(ctx context.Context, account string, thread discussion.
 	})
 }
 
-// ReadThrough returns how far somebody has read a thread, and whether they have
-// read any of it.
+// ReadThrough returns the account’s read marker, if any.
 func (s *Store) ReadThrough(ctx context.Context, account string, thread discussion.Thread) (time.Time, bool, error) {
 	var through time.Time
 	found := false
@@ -59,9 +52,7 @@ func (s *Store) ReadThrough(ctx context.Context, account string, thread discussi
 	return through, found, err
 }
 
-// Unread counts what each of several threads holds that this person has not
-// read and did not write. Somebody's own comment is not something waiting on
-// them, and neither is a thread they have read to the end.
+// Unread counts comments from other accounts after the read marker for each thread.
 func (s *Store) Unread(ctx context.Context, account string, about discussion.ThreadKind, ids []string) (map[string]int, error) {
 	unread := map[string]int{}
 	if len(ids) == 0 {
@@ -146,9 +137,7 @@ func (s *Store) lastComments(ctx context.Context, about discussion.ThreadKind, i
 	return last, err
 }
 
-// Recent returns the most recent comments of several threads together, newest
-// first. It is what an activity feed reads: one query for the whole project
-// rather than one conversation at a time.
+// Recent returns comments across threads, newest first.
 func (s *Store) Recent(ctx context.Context, about discussion.ThreadKind, ids []string, limit int) ([]discussion.Comment, error) {
 	comments := []discussion.Comment{}
 	if len(ids) == 0 {

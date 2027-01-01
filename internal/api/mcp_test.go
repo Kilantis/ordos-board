@@ -4,6 +4,7 @@ package api_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"strings"
@@ -83,16 +84,21 @@ func TestMCPUsesServiceIdentityAndHTTPPermissions(t *testing.T) {
 	for _, tool := range tools.Tools {
 		names[tool.Name] = true
 	}
-	for _, name := range []string{"list_intents", "get_intent", "file_proof"} {
+	for _, name := range []string{"create_object", "get_object"} {
+		if names[name] {
+			t.Errorf("binary HTTP operation %s advertised as an MCP tool", name)
+		}
+	}
+	for _, name := range []string{"list_intents", "get_intent", "file_proof", "list_objects", "get_object_metadata"} {
 		if !names[name] {
 			t.Fatalf("missing %s; tools=%v", name, names)
 		}
 	}
 	result, err := session.CallTool(t.Context(), &mcp.CallToolParams{Name: "list_intents", Arguments: map[string]any{"query": map[string]any{"limit": 1}}})
 	if err != nil || result.IsError {
-		t.Fatalf("list: %+v %v content=%+v", result, err, result.Content[0])
+		t.Fatalf("list: %+v %v", result, err)
 	}
-	result, err = session.CallTool(t.Context(), &mcp.CallToolParams{Name: "create_intent", Arguments: map[string]any{"body": map[string]any{"id": "ORD-1", "title": "No permission"}}})
+	result, err = session.CallTool(t.Context(), &mcp.CallToolParams{Name: "create_intent", Arguments: map[string]any{"body": map[string]any{"title": "No permission"}}})
 	if err != nil || !result.IsError {
 		t.Fatalf("write permission bypass: %+v %v", result, err)
 	}
@@ -169,4 +175,42 @@ func TestMCPWritesUseHTTPValidationAndPersistence(t *testing.T) {
 		t.Fatalf("proof replay created another proof: %s / %s", first, second)
 	}
 
+}
+
+// A tool sends the version it read as a header.
+func TestMCPChangesWebhooksAtTheVersionRead(t *testing.T) {
+	b := serve(t)
+	admin := b.account(t, "admin", access.RoleAdmin)
+	session := mcpSession(t, b, b.program(t, "bot", access.RoleAdmin).token)
+	const hook = `{"id":"hook","name":"Hook","enabled":false,"trigger":"intent.created","method":"POST","endpoint":"https://hooks.example.com/%s","authentication":"none","body":""}`
+	var created struct{ ETag string }
+	admin.send(t, request{method: http.MethodPost, path: "/webhooks", raw: fmt.Appendf(nil, hook, "first")}).into(t, &created)
+	call := func(name, etag, body string) (string, bool) {
+		t.Helper()
+		args := map[string]any{"path": map[string]any{"webhook": "hook"}}
+		if etag != "" {
+			args["header"] = map[string]any{"If-Match": etag}
+		}
+		if body != "" {
+			args["body"] = json.RawMessage(body)
+		}
+		result, err := session.CallTool(t.Context(), &mcp.CallToolParams{Name: name, Arguments: args})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return result.Content[0].(*mcp.TextContent).Text, result.IsError
+	}
+
+	text, failed := call("update_webhook", created.ETag, fmt.Sprintf(hook, "second"))
+	if failed || !strings.Contains(text, "/second") {
+		t.Fatalf("update at the version read: %s", text)
+	}
+	if text, failed := call("delete_webhook", created.ETag, ""); !failed {
+		t.Fatalf("a deletion at the replaced version was accepted: %s", text)
+	}
+	var current struct{ ETag string }
+	admin.send(t, request{method: http.MethodGet, path: "/webhooks/hook"}).into(t, &current)
+	if text, failed := call("delete_webhook", current.ETag, ""); failed {
+		t.Fatalf("deletion at the version read: %s", text)
+	}
 }

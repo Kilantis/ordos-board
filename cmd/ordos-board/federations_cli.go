@@ -10,12 +10,8 @@ import (
 	"strconv"
 )
 
-// federationWire mirrors the server's FederationBody shape closely enough
-// for the CLI to read one back, adjust one field, and PUT the whole thing:
-// PUT is a full replace, so `federation attribute add` and `federation
-// subject set` are read-modify-write conveniences, not partial-update calls.
-// Templates are sent exactly as typed: their rendered values are matched
-// literally, so no whitespace is trimmed.
+// PUT replaces the entire federation, so commands that edit a single field
+// must preserve the others. Whitespace in templates affects literal matches.
 type federationWire struct {
 	ID           string          `json:"id"`
 	Name         string          `json:"name,omitempty"`
@@ -220,11 +216,10 @@ func getFederation(ctx context.Context, c *remoteClient, id string) (federationW
 	if err := c.callHeaders(ctx, http.MethodGet, "/federations/"+url.PathEscape(id), nil, nil, &current, nil, &headers); err != nil {
 		return federationWire{}, "", err
 	}
-	return current, headers.Get("ETag"), nil
+	return current, versionOf(headers), nil
 }
 
-// putFederation replaces the federation read with the given ETag; the server
-// refuses it if the federation changed since.
+// putFederation replaces the configuration only if its ETag still matches.
 func putFederation(ctx context.Context, c *remoteClient, current federationWire, etag string, result any) error {
 	headers := http.Header{}
 	headers.Set("If-Match", etag)
@@ -261,7 +256,7 @@ func federationUpdate(ctx context.Context, c *remoteClient, out io.Writer, args 
 		current.DiscoveryURL = discovery
 	}
 	if provided["audience"] {
-		current.Audiences = audiences.orEmpty()
+		current.Audiences = audiences.values
 	}
 	if provided["ca-bundle"] {
 		bundle := ""

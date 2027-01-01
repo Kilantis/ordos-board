@@ -231,22 +231,20 @@ func (s *Store) GetIdentity(ctx context.Context, id string, kind access.Kind) (a
 	return identity, err
 }
 
-// ListIdentities returns a page of accounts of one kind, ordered by
-// identifier. After is the last identifier of the previous page. Name, when
-// given, keeps only accounts whose id or display name contains it, matched
-// literally and case-insensitively, before the page is cut.
+const nameFilter = "(? = '' OR instr(unicode_lower(id), ?) > 0 OR instr(unicode_lower(name), ?) > 0)"
+
+// ListIdentities filters by ID or display name before paginating in ID order.
 func (s *Store) ListIdentities(ctx context.Context, kind access.Kind, name, after string, limit int) ([]access.Identity, error) {
 	if err := checkLimit(limit); err != nil {
 		return nil, err
 	}
-	pattern := "%" + likeEscape(strings.ToLower(name)) + "%"
+	name = strings.ToLower(name)
 	accounts := []access.Identity{}
 	err := s.database.Read(ctx, func(tx *sql.Tx) error {
 		rows, err := tx.QueryContext(ctx,
 			"SELECT id, kind, roles, name, enabled FROM identities"+
-				" WHERE kind = ? AND id > ? AND (LOWER(id) LIKE ? ESCAPE '\\' OR LOWER(name) LIKE ? ESCAPE '\\')"+
-				" ORDER BY id LIMIT ?",
-			string(kind), after, pattern, pattern, limit)
+				" WHERE kind = ? AND id > ? AND "+nameFilter+" ORDER BY id LIMIT ?",
+			string(kind), after, name, name, name, limit)
 		if err != nil {
 			return err
 		}

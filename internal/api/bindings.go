@@ -202,7 +202,7 @@ func (s *Server) mountIAMBindings(group huma.API) {
 		if err != nil {
 			return nil, s.apiError(ctx, "change the binding", err)
 		}
-		if err := checkRoleOverlap(in.Body.Add, in.Body.Remove); err != nil {
+		if err := checkNoOverlap(in.Body.Add, in.Body.Remove); err != nil {
 			return nil, err
 		}
 		if err := s.changeBindings(ctx, accessStore.BindingChange{
@@ -260,54 +260,25 @@ func (s *Server) principalBinding(ctx context.Context, raw string, allowEmpty bo
 }
 
 func roleEntries(raw []string, role access.Role) ([]access.BindingEntry, error) {
-	principals, err := parsePrincipals(raw)
-	if err != nil {
-		return nil, err
-	}
-	entries := make([]access.BindingEntry, 0, len(principals))
-	for _, principal := range principals {
+	seen := map[string]bool{}
+	entries := make([]access.BindingEntry, 0, len(raw))
+	for _, name := range raw {
+		principal, err := access.ParsePrincipal(name)
+		if err != nil {
+			return nil, err
+		}
+		if seen[name] {
+			return nil, NewErrorf(InvalidArgument, "principal %s is repeated", truncateDiagnostic(name))
+		}
+		seen[name] = true
 		entries = append(entries, access.BindingEntry{Principal: principal, Roles: []access.Role{role}})
 	}
 	return entries, nil
 }
 
-// parsePrincipals parses every principal string, in order, refusing a
-// repeated one.
-func parsePrincipals(raw []string) ([]access.Principal, error) {
-	seen := map[string]bool{}
-	result := make([]access.Principal, 0, len(raw))
-	for _, one := range raw {
-		principal, err := access.ParsePrincipal(one)
-		if err != nil {
-			return nil, err
-		}
-		if seen[principal.String()] {
-			return nil, NewErrorf(InvalidArgument, "principal %s is repeated", truncateDiagnostic(principal.String()))
-		}
-		seen[principal.String()] = true
-		result = append(result, principal)
-	}
-	return result, nil
-}
-
-// checkNoOverlap refuses a principal string present in both an add and a
-// remove list.
-func checkNoOverlap(add, remove []string) error {
-	removed := map[string]bool{}
-	for _, one := range remove {
-		removed[one] = true
-	}
-	for _, one := range add {
-		if removed[one] {
-			return NewErrorf(InvalidArgument, "%s cannot be both added and removed", truncateDiagnostic(one))
-		}
-	}
-	return nil
-}
-
-// checkRoleOverlap refuses a role present in both an add and a remove list.
-func checkRoleOverlap(add, remove []access.Role) error {
-	removed := map[access.Role]bool{}
+// A patch cannot both add and remove the same role or principal.
+func checkNoOverlap[T ~string](add, remove []T) error {
+	removed := map[T]bool{}
 	for _, one := range remove {
 		removed[one] = true
 	}

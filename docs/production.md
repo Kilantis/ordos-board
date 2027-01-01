@@ -51,7 +51,8 @@ cleanly on `SIGINT` or `SIGTERM`.
 
 Stop the server for a consistent backup. Save together: the SQLite files, the
 object store (disk directory with its index, or the S3 bucket), `config.yaml`,
-`secrets.yaml` and `data/.encryption-key`. Without the encryption key, the
+`secrets.yaml`, `data/.encryption-key` and the generated `data/tls/` directory,
+including the private CA key. Without the encryption key, the
 outgoing signing keys stored in the database cannot be decrypted. Restore all of
 them together and check that the server starts and documents download. See
 [Storage](storage.md#backup).

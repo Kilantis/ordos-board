@@ -3,7 +3,7 @@
 The process is the ordered list of states an intent moves through. Each board
 has one process. Edit it in the interface under **Process → Editor**, or with
 `GET` and `PUT /api/v1/process`. Editing requires `process.update`, granted by
-the builtin `admin` role or a custom role containing that permission.
+the built-in `admin` role or a custom role containing that permission.
 
 ## States
 
@@ -16,9 +16,9 @@ Each state has:
 | `note` | Optional explanation shown with the process, up to 500 bytes. |
 | `outside` | `true` for a state that is not part of the ordinary sequence, such as one where work is parked. Required in requests. |
 
-States are kept in the order given. New intents start in the first state that
-is not `outside`, so the process needs at least one such state. An intent can
-move to any state, inside or outside the sequence, with
+The process must include at least one state with `outside: false`. By default,
+new intents start in the first such state. You can choose a different initial
+`state` in `POST /intents`. Move an open intent to any configured state with
 `POST /intents/{intent}:transition`.
 
 A new board starts with this process, meant to be edited:

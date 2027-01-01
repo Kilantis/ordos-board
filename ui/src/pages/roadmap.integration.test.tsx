@@ -63,7 +63,7 @@ test("roadmap filters as field:value tags, combined with AND", async () => {
     expect(document.querySelectorAll("tbody tr")).toHaveLength(12),
   );
 
-  // The filter is a state's key; what it is called is what the tag shows.
+  // Filter by state key and display its label in the tag.
   fireEvent.change(filter, { target: { value: "state:in-code" } });
   addFilter();
   await waitFor(() => expect(order()).toEqual(["The hooks face"]));
@@ -148,7 +148,7 @@ test("the closed and pending filters narrow the roadmap", async () => {
   await screen.findByText("The docker runner");
   expect((closed as HTMLInputElement).checked).toBe(false);
 });
-test("roadmap discussion persists separately from free topics", async () => {
+test("the roadmap discussion stays separate from brainstorms", async () => {
   opened("/roadmap");
   await screen.findByText("The docker runner");
   const box = await screen.findByRole("textbox", { name: "Your message" });
@@ -159,8 +159,7 @@ test("roadmap discussion persists separately from free topics", async () => {
   await within(screen.getByRole("log")).findByText(
     "Prioritize the runner this week",
   );
-  // The roadmap's discussion is a brainstorm of its own on the board, and the
-  // brainstorming screen leaves it out of the list of free ones.
+  // The reserved roadmap topic is excluded from brainstorm lists.
   const kept = await roadmapTopic();
   expect(kept.messages.at(-1)?.body).toBe("Prioritize the runner this week");
   expect((await topics()).items.some((one) => one.id === "roadmap")).toBe(
@@ -209,7 +208,7 @@ test("an intent can be written from the roadmap", async () => {
     target: { value: "Write the release notes" },
   });
   fireEvent.change(
-    screen.getByRole("textbox", { name: "What somebody wants" }),
+    screen.getByRole("textbox", { name: "Desired outcome" }),
     {
       target: { value: "a page somebody can read before upgrading" },
     },
@@ -242,7 +241,6 @@ test("a rejected intent creation displays the server error", async () => {
     message: "an intent with this identifier already exists",
   });
   fireEvent.click(screen.getByRole("button", { name: "Add to the roadmap" }));
-  // The roadmap says what the board refused, beside the form that was refused.
   const refused = await screen.findAllByRole("alert");
   expect(refused.map((one) => one.textContent).join(" ")).toContain(
     "no longer allowed",
@@ -250,7 +248,7 @@ test("a rejected intent creation displays the server error", async () => {
   expect(screen.getAllByText("The docker runner").length).toBeGreaterThan(0);
 });
 
-test("a reader is not offered the intent it cannot write", async () => {
+test("readers cannot add intents from the roadmap", async () => {
   start();
   allows("intents.list", "intents.get", "intents.comments.list");
   opened("/roadmap");
@@ -326,3 +324,12 @@ test.each([
     );
   },
 );
+
+test("list-only access does not offer restricted intent links", async () => {
+  start();
+  allows("intents.list");
+  opened("/roadmap");
+  const title = await screen.findByText("The docker runner");
+  expect(title.closest("a")).toBeNull();
+  expect(screen.queryByRole("link", {name:"Board view"})).toBeNull();
+});

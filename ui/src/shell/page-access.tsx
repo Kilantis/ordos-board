@@ -2,10 +2,7 @@ import { useLocation, useMatches } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { pageAllowed, useAllowed } from "./permissions";
 
-/**
- * The page, or a refusal when the caller may not open it. The innermost route
- * that declares an access decides.
- */
+/** Apply the access rule from the innermost route that declares one. */
 export function PageAccess({ children }: { children: ReactNode }): ReactNode {
   const can = useAllowed();
   const { search } = useLocation();

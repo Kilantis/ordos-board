@@ -18,8 +18,7 @@ type State struct {
 	Name string `json:"name"`
 	// Note explains the state where the process is displayed.
 	Note string `json:"note,omitempty"`
-	// Outside marks a state that is not part of the ordinary sequence, such as
-	// one work is parked in. Screens list those separately.
+	// Outside marks a state such as "parked" that sits outside the normal sequence.
 	Outside bool `json:"outside"`
 }
 
@@ -52,9 +51,6 @@ func (d Definition) Initial() (State, bool) {
 	return State{}, false
 }
 
-// maxKeyBytes and maxTextBytes bound what an installation can configure, so a
-// state key stays usable in a URL and a note stays readable on the screen that
-// shows the process.
 const (
 	maxKeyBytes  = 64
 	maxNameBytes = 120
@@ -70,7 +66,7 @@ func (d Definition) Check() error {
 		where := validate.Index("states", i)
 		if !isKey(state.Key) {
 			faults.Add(validate.At(where, "key"),
-				fmt.Sprintf("1 to %d lowercase letters, digits or dashes", maxKeyBytes), validate.Quote(state.Key))
+				fmt.Sprintf("1 to %d lowercase letters, digits or dashes, with no leading or trailing dash", maxKeyBytes), validate.Quote(state.Key))
 		}
 		if keys[state.Key] {
 			faults.Add(validate.At(where, "key"), "a key used once", validate.Quote(state.Key))

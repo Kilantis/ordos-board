@@ -125,11 +125,11 @@ func TestEmptyCommentIsRefused(t *testing.T) {
 		Thread: discussion.Thread{About: "proof", ID: "p1"}, Author: person("ana"), Text: "hello",
 	}, nil, "", time.Now())
 	if err == nil {
-		t.Error("a comment hung on something that is not a conversation")
+		t.Error("accepted an unsupported thread kind")
 	}
 }
 
-func TestEditingKeepsTheCommentWhereItWasSaid(t *testing.T) {
+func TestEditingPreservesCommentOrder(t *testing.T) {
 	s := open(t)
 	start := time.Now()
 	first := say(t, s, work, person("ana"), "Can we start this?", start)
@@ -175,8 +175,6 @@ func TestDeletingACommentLeavesTheRest(t *testing.T) {
 	}
 }
 
-// A comment that never got its answer is retried; the retry must not say the
-// same thing twice.
 func TestRetriedCommentIsWrittenOnce(t *testing.T) {
 	s := open(t)
 	one := discussion.Comment{Thread: work, Author: automation(), Text: "Coding it now."}

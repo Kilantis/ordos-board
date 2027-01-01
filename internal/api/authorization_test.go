@@ -65,7 +65,6 @@ func TestEditorMovesWorkButDoesNotConfigureTheBoard(t *testing.T) {
 	}
 }
 
-// A push credential must not be able to add an account or delete recorded work.
 func TestIntegrationReportsWorkAndAdministersNothing(t *testing.T) {
 	board := serve(t)
 	ordos := board.program(t, "ordos", access.RoleIntegration)
@@ -147,7 +146,6 @@ func TestReadingMarkersBelongToTheirOwner(t *testing.T) {
 	mustStatus(t, ana.send(t, request{method: http.MethodPost, path: "/intents/ORD-1/notifications:markRead"}),
 		http.StatusNoContent, "ana marking the conversation read")
 
-	// Marking read for ana said nothing about beatriz.
 	if pending(ana) {
 		t.Error("ana still sees the comment as pending after marking it read")
 	}
@@ -156,8 +154,6 @@ func TestReadingMarkersBelongToTheirOwner(t *testing.T) {
 	}
 }
 
-// An account says whether it may sign in at all, so a screen can show it and
-// somebody can put it back.
 func TestAnAccountSaysWhetherItMaySignIn(t *testing.T) {
 	board := serve(t)
 	ana := board.account(t, "ana", access.RoleAdmin)

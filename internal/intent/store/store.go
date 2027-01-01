@@ -1,5 +1,4 @@
-// Package store persists intents, the project's priority order, what each
-// intent comes after, and the runs ordos reports about them.
+// Package store persists intents, priorities, dependencies and run reports.
 package store
 
 import (
@@ -47,9 +46,7 @@ var (
 	// the intent's state: somebody or ordos moved it in between.
 	ErrStateChanged = errors.New("the intent is no longer in the state this change started from")
 
-	// ErrUnknownState reports a state the process does not configure. The
-	// process is what says which states exist; this is the database refusing a
-	// reference to one that does not.
+	// ErrUnknownState reports a reference to a state outside the configured process.
 	ErrUnknownState = errors.New("the process does not configure this state")
 
 	// ErrNoRun reports a run that does not exist.
@@ -119,19 +116,12 @@ func insertIntent(ctx context.Context, tx *sql.Tx, one *intent.Intent, now time.
 	return writeError(err, one.State)
 }
 
-// Update replaces an intent's document and title. It does not change the state
-// or the priority order: those are separate operations with their own
-// permissions, so editing a document can never move work through the process.
-func (s *Store) Update(ctx context.Context, one intent.Intent, now time.Time) (intent.Intent, error) {
-	return s.Edit(ctx, one.ID, func(current *intent.Intent) {
-		current.Title, current.Want, current.Short = one.Title, one.Want, one.Short
-		current.Points, current.Document, current.Facts = one.Points, one.Document, one.Facts
-		current.WrittenBy, current.Published = one.WrittenBy, one.Published
-	}, nil, now)
-}
+// ErrIntentChanged reports an edit of a document that is not the one read.
+var ErrIntentChanged = errors.New("the intent changed since it was read; reload it before saving")
 
-// Edit applies document edits and dependency replacement atomically to the latest intent.
-func (s *Store) Edit(ctx context.Context, id string, apply func(*intent.Intent), dependencies *[]string, now time.Time) (intent.Intent, error) {
+// Edit updates the document and any supplied dependencies in one transaction.
+// A nonempty ifMatch must match the current document ETag.
+func (s *Store) Edit(ctx context.Context, id, ifMatch string, apply func(*intent.Intent), dependencies *[]string, now time.Time) (intent.Intent, error) {
 	var updated intent.Intent
 	err := s.database.Write(ctx, func(tx *sql.Tx) error {
 		current, err := get(ctx, tx, id)
@@ -140,6 +130,9 @@ func (s *Store) Edit(ctx context.Context, id string, apply func(*intent.Intent),
 		}
 		if current.Closed {
 			return ErrClosed
+		}
+		if ifMatch != "" && ifMatch != current.ETag() {
+			return ErrIntentChanged
 		}
 		if apply != nil {
 			apply(&current)
@@ -157,7 +150,7 @@ func (s *Store) Edit(ctx context.Context, id string, apply func(*intent.Intent),
 			}
 		}
 		if dependencies != nil {
-			if _, err := setDependencies(ctx, tx, id, *dependencies, now); err != nil {
+			if err := setDependencies(ctx, tx, id, *dependencies, now); err != nil {
 				return err
 			}
 		}
@@ -228,21 +221,18 @@ func (s *Store) List(ctx context.Context, page Page) ([]intent.Intent, string, e
 		return nil, "", err
 	}
 	var found []intent.Intent
-	var lastPosition int64
 	err = s.database.Read(ctx, func(tx *sql.Tx) error {
 		rows, err := tx.QueryContext(ctx, query, values...)
 		if err != nil {
 			return fmt.Errorf("reading the intents: %w", err)
 		}
 		defer rows.Close()
-		found, lastPosition = nil, 0
 		for rows.Next() {
-			one, position, err := scan(rows)
+			one, err := scan(rows)
 			if err != nil {
 				return err
 			}
 			found = append(found, one)
-			lastPosition = position
 		}
 		return rows.Err()
 	})
@@ -251,7 +241,7 @@ func (s *Store) List(ctx context.Context, page Page) ([]intent.Intent, string, e
 	}
 	next := ""
 	if len(found) == page.Limit {
-		next = cursorOf(found[len(found)-1], lastPosition, page.Order)
+		next = cursorOf(found[len(found)-1], page.Order)
 	}
 	return found, next, nil
 }
@@ -335,11 +325,11 @@ func (p Page) query() (string, []any, error) {
 
 // cursorOf builds the position a page continues from. The identifier breaks
 // ties, so two intents sharing a position still page in a stable order.
-func cursorOf(last intent.Intent, position int64, order Order) string {
+func cursorOf(last intent.Intent, order Order) string {
 	if order == ByUpdated {
 		return db.Moment(last.Updated) + db.CursorSeparator + last.ID
 	}
-	return strconv.FormatInt(position, 10) + db.CursorSeparator + last.ID
+	return strconv.FormatInt(last.Position, 10) + db.CursorSeparator + last.ID
 }
 
 const intentColumns = "id, title, want, state, short, document, points, facts, written_by, published," +
@@ -351,51 +341,49 @@ const selectIntent = "SELECT " + intentColumns + " FROM intents"
 func get(ctx context.Context, tx *sql.Tx, id string) (intent.Intent, error) {
 	row := tx.QueryRowContext(ctx,
 		selectIntent+" WHERE id = ?", id)
-	one, _, err := scan(row)
+	one, err := scan(row)
 	if errors.Is(err, sql.ErrNoRows) {
 		return intent.Intent{}, fmt.Errorf("%w: %s", ErrNoIntent, id)
 	}
 	return one, err
 }
 
-// scan reads one intent row and the position it holds on the roadmap.
-func scan(row interface{ Scan(...any) error }) (intent.Intent, int64, error) {
+// scan reads one intent row.
+func scan(row interface{ Scan(...any) error }) (intent.Intent, error) {
 	var one intent.Intent
 	var document, points, facts string
 	var published sql.NullString
 	var created, updated, moved string
-	var position int64
-	fields := []any{&one.ID, &one.Title, &one.Want, &one.State, &one.Short, &document, &points, &facts, &one.WrittenBy, &published, &created, &updated, &moved, &position, &one.Closed}
+	fields := []any{&one.ID, &one.Title, &one.Want, &one.State, &one.Short, &document, &points, &facts, &one.WrittenBy, &published, &created, &updated, &moved, &one.Position, &one.Closed}
 	if err := row.Scan(fields...); err != nil {
-		return intent.Intent{}, 0, err
+		return intent.Intent{}, err
 	}
-	one.Position = position
 	for _, decoding := range []struct {
 		text string
 		into any
 	}{{document, &one.Document}, {points, &one.Points}, {facts, &one.Facts}} {
 		if err := json.Unmarshal([]byte(decoding.text), decoding.into); err != nil {
-			return intent.Intent{}, 0, fmt.Errorf("reading the intent %s: %w", one.ID, err)
+			return intent.Intent{}, fmt.Errorf("reading the intent %s: %w", one.ID, err)
 		}
 	}
 	var err error
 	if one.Created, err = db.ReadMoment(created); err != nil {
-		return intent.Intent{}, 0, err
+		return intent.Intent{}, err
 	}
 	if one.Updated, err = db.ReadMoment(updated); err != nil {
-		return intent.Intent{}, 0, err
+		return intent.Intent{}, err
 	}
 	if one.Moved, err = db.ReadMoment(moved); err != nil {
-		return intent.Intent{}, 0, err
+		return intent.Intent{}, err
 	}
 	if published.Valid {
 		at, err := db.ReadMoment(published.String)
 		if err != nil {
-			return intent.Intent{}, 0, err
+			return intent.Intent{}, err
 		}
 		one.Published = &at
 	}
-	return one, position, nil
+	return one, nil
 }
 
 // encodeDocument prepares the parts stored as documents.

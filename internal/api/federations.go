@@ -71,7 +71,7 @@ type federationIDInput struct {
 }
 
 type listFederationsInput struct {
-	Name  string `query:"name" maxLength:"200" doc:"Literal case-insensitive match on ID or display name"`
+	Name  string `query:"name" maxLength:"200" doc:"Case-insensitive substring of the ID or display name"`
 	After string `query:"after"`
 	Limit int    `query:"limit" default:"50" minimum:"1" maximum:"200"`
 }
@@ -87,10 +87,10 @@ type federationsOutput struct {
 	}
 }
 
-func infoOf(id string, in federationBodyInput) store.FederationInfo {
+func (in federationBodyInput) info() store.FederationInfo {
 	enabled := in.Enabled == nil || *in.Enabled
 	return store.FederationInfo{
-		ID: id, Name: in.Name, Issuer: in.Issuer, DiscoveryURL: in.DiscoveryURL,
+		ID: in.ID, Name: in.Name, Issuer: in.Issuer, DiscoveryURL: in.DiscoveryURL,
 		Audiences: in.Audiences, CABundle: in.CABundle,
 		Attributes: access.AttributeMapping{Attributes: in.Attributes, Subject: in.Subject},
 		Enabled:    enabled,
@@ -123,7 +123,7 @@ func (s *Server) mountFederations(group huma.API) {
 		OperationID: "create-federation", Method: http.MethodPost, Path: "/federations",
 		Summary: "Trust a new external token issuer", DefaultStatus: http.StatusCreated, MaxBodyBytes: 1 << 16,
 	}, func(ctx context.Context, in *createFederationInput) (*federationOutput, error) {
-		info := infoOf(in.Body.ID, in.Body)
+		info := in.Body.info()
 		if err := s.options.Accounts.CreateFederation(ctx, info, s.options.Now()); err != nil {
 			return nil, s.apiError(ctx, "create the federation", err)
 		}
@@ -151,10 +151,21 @@ func (s *Server) mountFederations(group huma.API) {
 	mount(group, access.FederationsUpdate, huma.Operation{
 		OperationID: "update-federation", Method: http.MethodPut, Path: "/federations/{id}",
 		Summary: "Replace a federation's configuration", MaxBodyBytes: 1 << 16,
-		Description: "Requires If-Match with the ETag from GET: 428 without it, 412 if the federation changed since. 409, naming the offending grants, if the new attributes would orphan an attribute an existing grant requires. Any change invalidates the cached discovery/JWKS for this federation.",
+		Description: "Omit enabled to keep the current activation state. Send the ETag from GET in If-Match. The server returns 428 for a missing ETag, 412 for a stale one and 409 if a grant still uses an attribute being removed. Changes invalidate the cached discovery document and JWKS.",
 	}, func(ctx context.Context, in *updateFederationInput) (*federationOutput, error) {
 		caller, _ := CallerOf(ctx)
-		info := infoOf(in.ID, in.Body)
+		if in.Body.ID != in.ID {
+			return nil, NewError(InvalidArgument, "the federation id must match the request path")
+		}
+		info := in.Body.info()
+		if in.Body.Enabled == nil {
+			// UpdateFederation checks If-Match again inside the write transaction.
+			current, err := s.options.Accounts.GetFederation(ctx, in.ID)
+			if err != nil {
+				return nil, s.apiError(ctx, "read the federation", err)
+			}
+			info.Enabled = current.Enabled
+		}
 		if err := s.options.Accounts.UpdateFederation(ctx, info, in.IfMatch, s.options.Now(), caller.Permissions); err != nil {
 			return nil, s.apiError(ctx, "update the federation", err)
 		}

@@ -58,12 +58,8 @@ func (s *Server) authorize(ctx huma.Context, next func(huma.Context)) {
 	next(huma.WithValue(ctx, callerKey, caller))
 }
 
-// identify resolves the credential the request carries. A bearer credential
-// is routed once, from its shape alone, and never revisited after: a value
-// that parses as a three-segment compact JWS is a federation candidate
-// exclusively (an expired or invalid one fails as itself, with no
-// fallthrough to the opaque-token path); anything else is ordos-board's own opaque
-// access token exclusively.
+// identify verifies each bearer credential with one method. A rejected JWS
+// must never fall back to opaque token authentication.
 func (s *Server) identify(ctx huma.Context) (access.Caller, error) {
 	if presented := bearerOf(ctx.Header(authorizationHeader)); presented != "" {
 		var caller access.Caller

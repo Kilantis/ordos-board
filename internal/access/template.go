@@ -28,7 +28,7 @@ func CheckTemplate(what, template string) error {
 func ExpandTemplate(what, template string, resolve func(path string) (string, error)) (string, error) {
 	var out strings.Builder
 	placeholders := 0
-	grew := func() error {
+	checkLength := func() error {
 		if out.Len() > maxCriterionValueBytes {
 			return fmt.Errorf("%w: %s renders more than %d bytes", ErrInvalidIdentity, what, maxCriterionValueBytes)
 		}
@@ -37,7 +37,7 @@ func ExpandTemplate(what, template string, resolve func(path string) (string, er
 	for rest := template; ; {
 		before, after, found := strings.Cut(rest, "{{")
 		out.WriteString(before)
-		if err := grew(); err != nil {
+		if err := checkLength(); err != nil {
 			return "", err
 		}
 		if !found {
@@ -55,7 +55,7 @@ func ExpandTemplate(what, template string, resolve func(path string) (string, er
 			return "", err
 		}
 		out.WriteString(value)
-		if err := grew(); err != nil {
+		if err := checkLength(); err != nil {
 			return "", err
 		}
 		placeholders++

@@ -34,10 +34,10 @@ The Go module is at the repository root.
 
 Each domain's `store` package owns its SQL queries and migrations. Handlers use
 concrete stores; HTTP types and SQL stay out of domain calculations.
-`GET /intents` joins each intent's activity summaries
-(comments, proof, run, pending status) from the stores that own them, under
-the one `intents.list`/`intents.get` permission. These are bounded reads, not
-transactionally consistent snapshots of the entire project; see
+Intent lists (`intents.list`) and individual reads (`intents.get`) include
+comment, proof, run and pending activity summaries. The server reads these
+from the corresponding stores in bounded queries. Concurrent changes can
+affect the results between queries. See
 [API limits](api.md#pagination-and-limits).
 
 Proof and attachment bytes are uploaded before their SQL reference is committed.

@@ -728,8 +728,7 @@ function Sessions({
             role={sessionQuery.isError ? "alert" : undefined}
           >
             {sessionQuery.isError
-              ? // The board says why; a person needs that to act on it.
-                sessionQuery.error instanceof Error
+              ? sessionQuery.error instanceof Error
                 ? sessionQuery.error.message
                 : "Could not read the sessions."
               : sessionQuery.isPending
@@ -841,6 +840,7 @@ function EditUser({
   const frame = useRef<HTMLDialogElement>(null);
   const [nameDraft, setName] = useState<string>();
   const [enabledDraft, setEnabled] = useState<boolean>();
+  const mayAssign = useAllowed()("list-iam-bindings");
   const name = nameDraft ?? user.name;
   const enabled = enabledDraft ?? user.enabled;
   const dirty = name !== user.name || enabled !== user.enabled;
@@ -876,8 +876,8 @@ function EditUser({
             />
           </label>
           <p className="iam-caption">
-            Roles: {rolesLabel(user.roles)} ·{" "}
-            <Link to="/iam/assignments">Change in Assignments</Link>
+            Roles: {rolesLabel(user.roles)}
+            {mayAssign && <> · <Link to="/iam/assignments">Change in Assignments</Link></>}
           </p>
           <Checkbox
             className="iam-check"

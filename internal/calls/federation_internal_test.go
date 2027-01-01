@@ -87,9 +87,8 @@ func TestFederationTokenSaysWhoSentItAndWhatFor(t *testing.T) {
 	}
 }
 
-// Two tokens of the same call must not be one another: a receiver rejecting a
-// replayed jti would otherwise reject the next delivery.
-func TestEachFederationTokenIsItsOwn(t *testing.T) {
+// Receivers may reject reused token IDs as replays.
+func TestFederationTokenIDsAreUnique(t *testing.T) {
 	credentials, publicKey, err := access.GenerateServiceCredentials("ordos-board", "key-1")
 	if err != nil {
 		t.Fatalf("generating the board's key: %v", err)
@@ -110,8 +109,6 @@ func TestEachFederationTokenIsItsOwn(t *testing.T) {
 	}
 }
 
-// A captured token is worth having until it expires, so the window it is signed
-// with is the only thing bounding it.
 func TestFederationTokenExpiresWithinFiveMinutes(t *testing.T) {
 	credentials, publicKey, err := access.GenerateServiceCredentials("ordos-board", "key-1")
 	if err != nil {

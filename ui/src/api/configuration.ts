@@ -10,6 +10,7 @@ import {
 
 /** One configured outgoing call. */
 export interface Webhook {
+  etag?: string;
   id: string;
   name: string;
   /** A process state's key, or one of the declared events. */
@@ -27,7 +28,7 @@ export interface Webhook {
 
 /** One account, as the accounts screen lists it. */
 export interface BoardUser {
-  /** The login somebody signs in with, which is also the account's name. */
+  /** Account ID used to sign in. The display name can differ. */
   login: string;
   name: string;
   /** The roles this account holds. May be empty until Assignments grants one. */
@@ -35,7 +36,7 @@ export interface BoardUser {
   enabled: boolean;
 }
 
-/** What an account may do: a builtin name or a custom role's. */
+/** Name of a built-in or custom role. */
 export type BoardRole = string;
 
 interface AccountBody {
@@ -96,17 +97,21 @@ export function processErrors(states: EditableState[]): string[] {
 /** Read the configured webhooks. */
 export async function webhooks(): Promise<Webhook[]> {
   const body = await read<{ items: Webhook[] }>("/webhooks");
-  return body.items;
+  return body.items.map(normalizeWebhook);
+}
+
+function normalizeWebhook(call: Webhook) {
+  return { ...call, body: call.body ?? "" };
 }
 
 /** Read one configured webhook. */
 export async function webhook(id: string): Promise<Webhook> {
-  return read<Webhook>(`/webhooks/${encodeURIComponent(id)}`);
+  return normalizeWebhook(await read<Webhook>(`/webhooks/${encodeURIComponent(id)}`));
 }
 
 /** Configure a new outgoing webhook. Saving never sends it. */
 export async function createWebhook(draft: Webhook): Promise<Webhook> {
-  return write<Webhook>("POST", "/webhooks", { body: draft });
+  return normalizeWebhook(await write<Webhook>("POST", "/webhooks", { body: draft }));
 }
 
 /** Change a configured webhook. */
@@ -114,14 +119,16 @@ export async function updateWebhook(
   id: string,
   draft: Webhook,
 ): Promise<Webhook> {
-  return write<Webhook>("PUT", `/webhooks/${encodeURIComponent(id)}`, {
-    body: draft,
-  });
+  const { etag, ...body } = draft;
+  return normalizeWebhook(await write<Webhook>("PUT", `/webhooks/${encodeURIComponent(id)}`, {
+    body,
+    headers: etag ? { "If-Match": etag } : {},
+  }));
 }
 
 /** Remove a configured webhook. */
-export async function deleteWebhook(id: string): Promise<void> {
-  await write("DELETE", `/webhooks/${encodeURIComponent(id)}`);
+export async function deleteWebhook(id: string, etag?: string): Promise<void> {
+  await write("DELETE", `/webhooks/${encodeURIComponent(id)}`, {headers: etag ? {"If-Match": etag} : {}});
 }
 
 /** What a test delivery reports back. */
@@ -197,7 +204,7 @@ export function webhookErrors(
   return errors;
 }
 
-/** One attempt to deliver a webhook. */
+/** A webhook delivery and its cumulative attempt count. */
 export interface Delivery {
   id: string;
   call: Webhook;
@@ -209,7 +216,7 @@ export interface Delivery {
   created: string;
 }
 
-/** List webhook delivery attempts, most recent first. */
+/** List webhook deliveries, most recent first. */
 export async function deliveries(
   cursor?: string,
   limit = 25,
@@ -468,7 +475,7 @@ export async function deleteServiceAccount(id: string): Promise<void> {
   await write("DELETE", `/iam/serviceAccounts/${encodeURIComponent(id)}`);
 }
 
-/** One role, builtin or custom, as the role list names it. */
+/** A built-in or custom role in the role list. */
 export interface RoleSummary {
   name: BoardRole;
   builtin: boolean;
@@ -485,14 +492,17 @@ export interface PermissionInfo {
   description: string;
 }
 
-/** Builtin roles and any custom roles this board has defined, by name. */
+/** Built-in roles and any custom roles this board has defined, by name. */
 export async function roles(): Promise<RoleSummary[]> {
   return read<RoleSummary[]>("/iam/roles");
 }
 
 /** One role with its permissions. */
-export async function role(name: string): Promise<RoleInfo> {
-  return read<RoleInfo>(`/iam/roles/${encodeURIComponent(name)}`);
+export async function role(name: string): Promise<RoleInfo & { etag: string }> {
+  const { value, etag } = await readVersioned<RoleInfo>(
+    `/iam/roles/${encodeURIComponent(name)}`,
+  );
+  return { ...value, etag };
 }
 
 /** The full set of permissions a role or a binding may hold. */
@@ -500,21 +510,22 @@ export async function permissions(): Promise<PermissionInfo[]> {
   return read<PermissionInfo[]>("/iam/permissions");
 }
 
-/** Create or replace a custom role. 403 if the name is builtin. The caller
- * must already hold every permission the role would grant. */
+/** Omit the version only when creating a new role. */
 export async function saveRole(
   name: string,
   rolePermissions: string[],
+  etag?: string,
 ): Promise<RoleInfo> {
   return write<RoleInfo>("PUT", `/iam/roles/${encodeURIComponent(name)}`, {
-    query: { allowMissing: true },
+    query: etag ? undefined : { allowMissing: true },
+    headers: etag ? { "If-Match": etag } : { "If-None-Match": "*" },
     body: { permissions: rolePermissions },
   });
 }
 
 /** Delete a custom role. 409 if an identity or a binding still holds it. */
-export async function deleteRole(name: string): Promise<void> {
-  await write("DELETE", `/iam/roles/${encodeURIComponent(name)}`);
+export async function deleteRole(name: string, etag: string): Promise<void> {
+  await write("DELETE", `/iam/roles/${encodeURIComponent(name)}`, { headers: { "If-Match": etag } });
 }
 
 /** One principal's role set: a user, a service account, or an external
@@ -525,8 +536,7 @@ export interface Binding {
   roles: BoardRole[];
 }
 
-/** Every principal's roles: local accounts (even those with none) and
- * federation grants together. Principal is a prefix match; role is exact. */
+/** List principals with assigned roles. Filter by principal prefix or exact role. */
 export async function bindings(
   principal?: string,
   role?: string,
@@ -559,7 +569,7 @@ export async function updatePrincipalRoles(
   );
 }
 
-/** Grant roles, creating a new federation binding when necessary. */
+/** Grant roles, creating the binding if this is the first assignment. */
 export async function grantPrincipalRoles(
   principal: string,
   roles: BoardRole[],
@@ -632,8 +642,7 @@ export interface FederationDraft {
   enabled?: boolean;
 }
 
-/** Trusted external token issuers. Name is a literal, case-insensitive
- * match on the id or the display name. */
+/** Filter trusted issuers by a case-insensitive substring of the ID or name. */
 export async function federations(name?: string): Promise<Federation[]> {
   return readAll<Federation>("/federations", { query: { name } });
 }
@@ -642,7 +651,7 @@ export async function getFederation(id: string): Promise<Federation> {
   return read<Federation>(`/federations/${encodeURIComponent(id)}`);
 }
 
-/** One federation with the ETag that replacing it requires. */
+/** Read a federation and its ETag for a conditional update. */
 export async function readFederation(
   id: string,
 ): Promise<{ federation: Federation; etag: string }> {
@@ -659,9 +668,8 @@ export async function createFederation(
   return write<Federation>("POST", "/federations", { body: draft });
 }
 
-/** Replace the federation version that `etag` names. 412 if it changed
- * since; 409, naming the offending grants, if the new attributes would orphan
- * an attribute an existing grant requires. */
+/** Replacement fails if the version changed (412) or an existing grant
+ * still uses an attribute being removed (409). */
 export async function updateFederation(
   draft: FederationDraft,
   etag: string,

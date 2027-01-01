@@ -24,6 +24,8 @@ import {
   type RoleSummary,
 } from "../api/configuration";
 
+type LoadedRole = Awaited<ReturnType<typeof readRole>>;
+
 export function Roles() {
   const catalog = useRoleCatalog();
   const can = useAllowed();
@@ -33,14 +35,14 @@ export function Roles() {
   const { busy, notice, error, run } = useAccountAction([["roles"]]);
   const [adding, setAdding] = useState(false);
   const [viewing, setViewing] = useState<string>();
-  const [editingRole, setEditingRole] = useState<RoleInfo>();
+  const [editingRole, setEditingRole] = useState<LoadedRole>();
   const roleList = catalog.data ?? [];
   const viewingRole = roleList.find((one) => one.name === viewing);
 
-  function remove(role: RoleSummary) {
+  function remove(role: LoadedRole) {
     if (!window.confirm(`Delete the role ${roleLabel(role.name)}?`)) return;
     void run("delete the role", async () => {
-      await deleteRole(role.name);
+      await deleteRole(role.name, role.etag);
       setViewing(undefined);
       return `${roleLabel(role.name)} was deleted.`;
     });
@@ -95,13 +97,13 @@ export function Roles() {
           {
             key: "kind",
             header: "Kind",
-            cell: (role) => (role.builtin ? "Builtin" : "Custom"),
+            cell: (role) => (role.builtin ? "Built-in" : "Custom"),
           },
         ]}
       />
       {!roleList.length && !catalog.isError && (
         <p className="iam-caption">
-          {catalog.isPending ? "Reading the roles…" : "This board has no role."}
+          {catalog.isPending ? "Reading the roles…" : "This board has no roles."}
         </p>
       )}
 
@@ -131,7 +133,7 @@ export function Roles() {
             setEditingRole(role);
             setViewing(undefined);
           }}
-          onDelete={() => remove(viewingRole)}
+          onDelete={remove}
         />
       )}
       {mayRead && mayUpdate && editingRole && (
@@ -143,7 +145,7 @@ export function Roles() {
           onClose={() => setEditingRole(undefined)}
           save={(name, selected) =>
             void run("save the role", async () => {
-              await saveRole(name, selected);
+              await saveRole(name, selected, editingRole.etag);
               setEditingRole(undefined);
               return `${roleLabel(name)} was saved.`;
             })
@@ -175,8 +177,8 @@ function RoleDetail({
   busy: boolean;
   error: string;
   onClose: () => void;
-  onEdit: (role: RoleInfo) => void;
-  onDelete: () => void;
+  onEdit: (role: LoadedRole) => void;
+  onDelete: (role: LoadedRole) => void;
 }) {
   const opened = useQuery({
     queryKey: ["roles", summary.name],
@@ -198,7 +200,7 @@ function RoleDetail({
       onClose={onClose}
     >
       <p className="drawer-caption">
-        {summary.builtin ? "Builtin, read-only." : "Custom role."}
+        {summary.builtin ? "Built-in role, read-only." : "Custom role."}
       </p>
       {opened.isError && <p role="alert">Could not read this role.</p>}
       {!role && !opened.isError && (
@@ -207,15 +209,15 @@ function RoleDetail({
       {role && (
         <RolePermissions role={role} search={search} setSearch={setSearch} />
       )}
-      {!summary.builtin && ((mayUpdate && role) || mayDelete) && (
+      {!summary.builtin && role && (mayUpdate || mayDelete) && (
         <div className="drawer-actions">
-          {mayUpdate && role && (
+          {mayUpdate && (
             <Button variant="quiet" onClick={() => onEdit(role)}>
               Edit
             </Button>
           )}
           {mayDelete && (
-            <Button variant="danger" disabled={busy} onClick={onDelete}>
+            <Button variant="danger" disabled={busy} onClick={() => onDelete(role)}>
               Delete
             </Button>
           )}
@@ -234,6 +236,10 @@ function RolePermissions({
   search: string;
   setSearch: (search: string) => void;
 }) {
+  const term = search.toLowerCase();
+  const matches = role.permissions.filter((permission) =>
+    permission.toLowerCase().includes(term),
+  );
   return (
     <>
       <label>
@@ -245,23 +251,16 @@ function RolePermissions({
         />
       </label>
       <ul className="iam-list">
-        {role.permissions
-          .filter((permission) =>
-            permission.toLowerCase().includes(search.toLowerCase()),
-          )
-          .map((permission) => (
-            <li key={permission}>
-              <code>{permission}</code>
-            </li>
-          ))}
-        {role.permissions.length > 0 &&
-          !role.permissions.some((permission) =>
-            permission.toLowerCase().includes(search.toLowerCase()),
-          ) && (
-            <li className="iam-caption">No permission matches this search.</li>
-          )}
+        {matches.map((permission) => (
+          <li key={permission}>
+            <code>{permission}</code>
+          </li>
+        ))}
+        {role.permissions.length > 0 && !matches.length && (
+          <li className="iam-caption">No permission matches this search.</li>
+        )}
         {!role.permissions.length && (
-          <li className="iam-caption">This role grants no permission.</li>
+          <li className="iam-caption">This role grants no permissions.</li>
         )}
       </ul>
     </>

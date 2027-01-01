@@ -80,7 +80,6 @@
     color: var(--tx);
   }
 
-  /* the document ordos wrote, in the order it wrote it */
   .doc {
     background: var(--card-bg);
     border: 1px solid var(--card-border);
@@ -468,7 +467,7 @@
   margin-inline: auto;
 }
 
-/* A dependency and the control that removes it read as one thing. */
+/* Keep the remove button beside its dependency. */
 .dependency {
   display: inline-flex;
   gap: var(--space-1);
@@ -480,29 +479,6 @@
   min-width: 0;
 }
 
-/* Rewriting what an intent says, above the document it belongs to. */
-.intent-write {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-  align-items: end;
-  padding: var(--space-4);
-  margin-bottom: var(--space-4);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-}
-
-.intent-write label {
-  display: flex;
-  flex: 1 1 14rem;
-  flex-direction: column;
-  gap: var(--space-1);
-  font-size: var(--text-sm);
-  color: var(--tx-2);
-}
-
-/* What somebody can do with their own message, and the box that rewrites it. */
 .msg__own {
   display: flex;
   gap: var(--space-3);
@@ -519,19 +495,6 @@
 .msg__edit textarea {
   flex: 1 1 100%;
   min-height: 4rem;
-}
-
-.intent-write textarea {
-  width: 100%;
-  min-height: 7rem;
-  resize: vertical;
-}
-
-@media (max-width: 640px) {
-  .intent-write label {
-    flex-basis: 100%;
-    min-width: 0;
-  }
 }
 
 [data-page="intent"] .intent-heading h1 {

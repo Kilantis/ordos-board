@@ -7,12 +7,7 @@ import (
 	"code.kilantis.com/ordos-board/internal/validate"
 )
 
-// A run is what ordos tells the board about a run of its own. The board stores it,
-// draws it and links out to ordos. It schedules nothing, and this is not ordos's
-// record: it is the summary ordos chose to report.
-
-// StepStatus is how far a reported step got. It is a simplification for
-// display, not ordos's execution state.
+// StepStatus summarizes a step for display on the board.
 type StepStatus string
 
 const (
@@ -38,8 +33,7 @@ type Step struct {
 	Elapsed int `json:"elapsed,omitempty"`
 }
 
-// Progress is the last thing reported about a run: which step it is on, out of
-// how many, and a closing summary once there is one.
+// Progress records the current step, total step count and optional final summary.
 type Progress struct {
 	Step      string `json:"step"`
 	StepIndex int    `json:"stepIndex"`
@@ -47,7 +41,7 @@ type Progress struct {
 	Summary   string `json:"summary,omitempty"`
 }
 
-// A Run is one reported execution of an intent's work.
+// Run is the execution summary reported by ordos. The board does not schedule runs.
 type Run struct {
 	// ID is ordos's identifier for the run.
 	ID string `json:"id"`
@@ -55,8 +49,7 @@ type Run struct {
 	Intent string `json:"intent"`
 	// Workflow is what ordos ran.
 	Workflow string `json:"workflow,omitempty"`
-	// URL addresses the run in ordos, for a person who wants the execution itself.
-	// The board links to it and reads nothing from it.
+	// URL links to the run in ordos. The board never fetches it.
 	URL string `json:"url,omitempty"`
 	// Branch and Request are what the work produced in the forge: a working
 	// branch and a merge request as the forge names it, such as "!142 draft".
@@ -77,7 +70,7 @@ const MaxSteps = 500
 func (r Run) Check() error {
 	var faults validate.Errors
 	if !isIdentifier(r.ID) {
-		faults.Add("id", fmt.Sprintf("1 to %d letters, digits, dashes or dots", MaxIDBytes), validate.Quote(r.ID))
+		faults.Add("id", fmt.Sprintf("1 to %d ASCII letters, digits, underscores, dashes or dots", MaxIDBytes), validate.Quote(r.ID))
 	}
 	if !isIdentifier(r.Intent) {
 		faults.Add("intent", "the identifier of an intent", validate.Quote(r.Intent))
@@ -93,8 +86,7 @@ func (r Run) Check() error {
 	if r.Progress != nil {
 		checkText(&faults, "progress.step", r.Progress.Step, MaxTitleBytes)
 		checkText(&faults, "progress.summary", r.Progress.Summary, MaxTextBytes)
-		// Step numbers are what the interface draws a progress bar from, so an
-		// index outside its count would draw something untrue.
+		// A zero step count means the total is unknown.
 		if r.Progress.StepCount < 0 || r.Progress.StepIndex < 0 ||
 			(r.Progress.StepCount > 0 && r.Progress.StepIndex > r.Progress.StepCount) {
 			faults.Addf("progress.stepIndex", "a step counted from one, within the step count",

@@ -3,11 +3,12 @@
 package main
 
 import (
+	"bufio"
 	"os"
 	"testing"
 )
 
-func TestPipedPasswordPreservesSpaces(t *testing.T) {
+func TestPipedLoginPreservesSpaces(t *testing.T) {
 	for name, ending := range map[string]string{"LF": "\n", "CRLF": "\r\n", "EOF": ""} {
 		t.Run(name, func(t *testing.T) {
 			input, err := os.CreateTemp(t.TempDir(), "stdin")
@@ -16,7 +17,7 @@ func TestPipedPasswordPreservesSpaces(t *testing.T) {
 			}
 			defer input.Close()
 			const password = "  a long password with spaces  "
-			if _, err := input.WriteString("operator\n" + password + ending); err != nil {
+			if _, err := input.WriteString("project operator\n" + password + ending); err != nil {
 				t.Fatal(err)
 			}
 			if _, err := input.Seek(0, 0); err != nil {
@@ -25,10 +26,11 @@ func TestPipedPasswordPreservesSpaces(t *testing.T) {
 			previous := os.Stdin
 			os.Stdin = input
 			defer func() { os.Stdin = previous }()
-			if account, err := readLine(); err != nil || account != "operator" {
+			reader := bufio.NewReader(os.Stdin)
+			if account, err := readLine(reader); err != nil || account != "project operator" {
 				t.Fatalf("account = %q, %v", account, err)
 			}
-			if got, err := readPassword(); err != nil || got != password {
+			if got, err := readPassword(reader); err != nil || got != password {
 				t.Fatalf("password = %q, %v", got, err)
 			}
 		})

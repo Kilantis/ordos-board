@@ -15,11 +15,6 @@ import (
 	"time"
 )
 
-// A board is a working directory. These tests are about what happens when one
-// is opened: the files are read, the schemas are applied in an order that
-// works, and what comes up serves the API with the process a new installation
-// starts with.
-
 // working writes a board's working directory. HTTPS is disabled because these
 // tests call the handler directly.
 func working(t *testing.T) string {
@@ -128,8 +123,6 @@ func TestRecoveringAnAdministratorFromTheServer(t *testing.T) {
 	}
 }
 
-// A board whose files are wrong does not start, and says everything that is
-// wrong with them at once.
 func TestABoardWithBrokenFilesDoesNotStart(t *testing.T) {
 	directory := t.TempDir()
 	if _, err := open(t.Context(), directory); err == nil {
@@ -141,15 +134,12 @@ func TestABoardWithBrokenFilesDoesNotStart(t *testing.T) {
 	if err == nil {
 		t.Fatal("a board with an invalid configuration opened")
 	}
-	for _, wanted := range []string{"api-url"} {
-		if !strings.Contains(err.Error(), wanted) {
-			t.Errorf("the refusal does not mention %s: %v", wanted, err)
-		}
+	if !strings.Contains(err.Error(), "api-url") {
+		t.Errorf("error does not mention api-url: %v", err)
 	}
 }
 
-// The interface is served from the same board as the API, and a path inside it
-// answers its entry page so reloading a page lands somewhere.
+// Reloading a client-side route should serve the interface entry page.
 func TestTheInterfaceIsServedBesideTheAPI(t *testing.T) {
 	directory := working(t)
 	built := filepath.Join(directory, "interface")
@@ -199,8 +189,7 @@ store:
 			t.Errorf("%s answered %d %q", name, answered.StatusCode, string(body))
 		}
 	}
-	// A route under the API that does not exist keeps saying so, rather than
-	// answering a program with a page of HTML.
+	// Unknown API routes must still return a JSON error.
 	answered, err := answering.Client().Get(answering.URL + "/api/v1/nothing")
 	if err != nil {
 		t.Fatalf("reading a missing route: %v", err)
@@ -270,5 +259,41 @@ func TestRestoredDatabaseRequiresItsOriginalEncryptionKey(t *testing.T) {
 	after, err := restored.signing.Public(t.Context())
 	if err != nil || after != public {
 		t.Fatalf("restoration changed signing credentials: %v", err)
+	}
+}
+
+func TestRecoverAdminRequiresAnExistingDatabase(t *testing.T) {
+	directory := working(t)
+	t.Chdir(directory)
+	write(t, directory, "secrets.yaml", "initial-password: replacement-password\n")
+	recoverAdmin := func() error { return run([]string{"recover-admin", "ana"}) }
+	if err := recoverAdmin(); err == nil {
+		t.Error("recovery created an installation")
+	}
+	for _, p := range []string{"data/ordos-board.db", "data/.encryption-key", "data/store/listing.db"} {
+		if _, err := os.Stat(p); !os.IsNotExist(err) {
+			t.Errorf("recovery created %s", p)
+		}
+	}
+	b, err := open(t.Context(), directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := b.accounts.InitializeAdministrator(t.Context(), "ana", "original-password"); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := recoverAdmin(); err != nil {
+		t.Fatal(err)
+	}
+	b, err = open(t.Context(), directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer b.Close()
+	if _, err := b.accounts.Login(t.Context(), "ana", "replacement-password", time.Now()); err != nil {
+		t.Fatal(err)
 	}
 }

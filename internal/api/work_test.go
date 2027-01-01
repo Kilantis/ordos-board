@@ -315,3 +315,15 @@ func TestDuplicateDependenciesAreRefused(t *testing.T) {
 		t.Fatal("rejected dependency edit changed the title")
 	}
 }
+
+func TestDocumentNumbersSurviveUnrelatedEdit(t *testing.T) {
+	user := serve(t).account(t, "author", access.RoleAdmin)
+	const numbers = "[9007199254740993,0.1234567890123456789]"
+	created := user.send(t, request{method: http.MethodPost, path: "/intents", raw: []byte(`{"title":"Test","document":[{"title":"Results","data":{"samples":` + numbers + `}}]}`)})
+	mustStatus(t, created, http.StatusCreated, "create structured document")
+	edited := user.send(t, request{method: http.MethodPatch, path: "/intents/ORD-1", body: map[string]string{"title": "Edited"}})
+	mustStatus(t, edited, http.StatusOK, "edit only the title")
+	if got := user.get(t, "/intents/ORD-1"); !contains(got.raw, numbers) {
+		t.Errorf("changed values: %s", got.raw)
+	}
+}

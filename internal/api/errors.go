@@ -54,7 +54,8 @@ func translateError(ctx context.Context, log *slog.Logger, operation string, err
 	switch {
 	case errors.Is(err, accessStore.ErrBindingCondition), errors.Is(err, accessStore.ErrFederationCondition):
 		return NewError(PreconditionRequired, err.Error())
-	case errors.Is(err, accessStore.ErrBindingChanged), errors.Is(err, accessStore.ErrFederationChanged):
+	case errors.Is(err, accessStore.ErrRoleChanged), errors.Is(err, accessStore.ErrBindingChanged), errors.Is(err, accessStore.ErrFederationChanged),
+		errors.Is(err, intentStore.ErrIntentChanged):
 		return NewError(PreconditionFailed, err.Error())
 	case errors.Is(err, db.ErrIdempotency):
 		return NewError(Conflict, err.Error())

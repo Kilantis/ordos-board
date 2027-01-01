@@ -7,6 +7,8 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strconv"
+	"strings"
 )
 
 func roleList(ctx context.Context, c *remoteClient, out io.Writer, args []string) error {
@@ -43,21 +45,24 @@ func roleShow(ctx context.Context, c *remoteClient, out io.Writer, args []string
 func roleSave(allowMissing bool) verbFunc {
 	return func(ctx context.Context, c *remoteClient, out io.Writer, args []string) error {
 		flags := flag.NewFlagSet("ordos-board role create/update", flag.ContinueOnError)
+		etag := flags.String("etag", "", "replace only the version returned by role show")
 		permissions := &repeatedFlag{}
 		flags.Var(permissions, "permission", "one permission, repeatable; full replacement of the role's permissions")
 		if err := parseRemoteFlags(flags, out, args); err != nil {
 			return err
 		}
-		if flags.NArg() != 1 {
-			return fmt.Errorf("usage: ordos-board role create|update <name> --permission P (repeatable)")
+		if flags.NArg() != 1 || len(permissions.values) == 0 {
+			return fmt.Errorf("usage: ordos-board role create|update <name> --permission P (repeatable) [--etag ETAG]")
 		}
-		body := map[string]any{"permissions": permissions.orEmpty()}
+		body := map[string]any{"permissions": permissions.values}
 		var query url.Values
+		headers := matching(*etag)
 		if allowMissing {
 			query = url.Values{"allowMissing": {"true"}}
+			headers.Set("If-None-Match", "*")
 		}
 		var result any
-		if err := c.call(ctx, http.MethodPut, "/iam/roles/"+url.PathEscape(flags.Arg(0)), query, body, &result); err != nil {
+		if err := c.callHeaders(ctx, http.MethodPut, "/iam/roles/"+url.PathEscape(flags.Arg(0)), query, body, &result, headers, nil); err != nil {
 			return err
 		}
 		return printJSON(out, result)
@@ -65,14 +70,23 @@ func roleSave(allowMissing bool) verbFunc {
 }
 
 func roleDelete(ctx context.Context, c *remoteClient, out io.Writer, args []string) error {
-	args, err := remoteArguments("ordos-board role delete", out, args)
-	if err != nil {
+	flags := flag.NewFlagSet("ordos-board role delete", flag.ContinueOnError)
+	etag := flags.String("etag", "", "delete only the version returned by role show")
+	if err := parseRemoteFlags(flags, out, args); err != nil {
 		return err
 	}
-	if len(args) != 1 {
-		return fmt.Errorf("usage: ordos-board role delete <name>")
+	if flags.NArg() != 1 {
+		return fmt.Errorf("usage: ordos-board role delete <name> [--etag ETAG]")
 	}
-	return c.call(ctx, http.MethodDelete, "/iam/roles/"+url.PathEscape(args[0]), nil, nil, nil)
+	return c.callHeaders(ctx, http.MethodDelete, "/iam/roles/"+url.PathEscape(flags.Arg(0)), nil, nil, nil, matching(*etag), nil)
+}
+
+// Restore quotes that the shell may have stripped from the ETag.
+func matching(etag string) http.Header {
+	if etag == "" {
+		return http.Header{}
+	}
+	return http.Header{"If-Match": {strconv.Quote(strings.Trim(etag, `"`))}}
 }
 
 func permissionList(ctx context.Context, c *remoteClient, out io.Writer, args []string) error {

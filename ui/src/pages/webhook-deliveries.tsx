@@ -7,7 +7,6 @@ import { usePageCursor } from "../parts/pagination";
 import { Pager } from "../parts/pager";
 import { useAllowed } from "../shell/permissions";
 import { PageFrame } from "../parts/page-frame";
-import "./settings.css";
 import "./settings-editor.css";
 
 export function WebhookDeliveries() {

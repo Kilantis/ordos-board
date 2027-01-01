@@ -8,7 +8,7 @@ import {
   files,
   findIntent,
   intentRecords,
-  open as openQuestion,
+  openQuestion,
   order as roadmapOrder,
   runProgress,
   steps,
@@ -145,8 +145,7 @@ function key(name: string): string {
     .replace(/^-|-$/g, "");
 }
 
-/** A state as the board answers it: just the sequence, and what sits
- * outside it. There is no grouping or roadmap status anymore. */
+/** A process state inside or outside the main sequence. */
 interface ServedState {
   key: string;
   name: string;
@@ -462,7 +461,11 @@ async function handle(
     body,
     query: address.searchParams,
     headers,
-    name: headers.get("X-File-Name") ?? undefined,
+    name: headers.has("X-File-Name")
+      ? new TextDecoder().decode(
+          Uint8Array.from(headers.get("X-File-Name")!, (c) => c.charCodeAt(0)),
+        )
+      : undefined,
     length: init?.body instanceof Blob ? init.body.size : undefined,
   });
 }
@@ -668,10 +671,16 @@ function proofSummary(intent: string): Record<string, unknown> | undefined {
   };
 }
 
+function intentETag(one: DemoIntent): string {
+  const { title, want, short, points, document, facts, writtenBy } = one;
+  return fixtureETag({ title, want, short, points, document, facts, writtenBy });
+}
+
 /** intentBody presents one written intent the way the API answers it. */
 function intentBody(one: DemoIntent): Record<string, unknown> {
   return {
     id: one.intent,
+    etag: intentETag(one),
     closed: !!testBoard().closedIntents[one.intent],
     pending: waitingOn(one),
     position: testBoard().order.indexOf(one.intent),
@@ -789,7 +798,7 @@ function notificationLog(): NotificationRecord[] {
       if (message.who === "you") return;
       list.push({
         id: `note-${one.intent}-${at}`,
-        kind: message.proof ? "proof.comment" : "intent.comment",
+        kind: "intent.comment",
         intent: one.intent,
         summary: message.text,
         at: message.at,
@@ -828,7 +837,7 @@ function nextIntentID(): string {
 /** The events a webhook can trigger on, besides a process state. */
 const declaredTriggers = [
   "intent.comment",
-  "proof.comment",
+  "proof.created",
   "topic.message",
   "roadmap.message",
 ];
@@ -1034,6 +1043,9 @@ const routes: Record<string, (request: TestRequest) => Response> = {
   "PATCH /intents/{id}": (request) => {
     const one = findIntent(pathID(request, 1));
     if (!one) return errorResponse("NOT_FOUND", "no such intent", 404);
+    const version = request.headers.get("If-Match");
+    if (version && version !== intentETag(one))
+      return errorResponse("PRECONDITION_FAILED", "the intent changed", 412);
     if (Array.isArray(request.body.dependencies)) {
       const id = one.intent;
       one.dependsOn = (request.body.dependencies as string[]).filter(
@@ -1057,7 +1069,7 @@ const routes: Record<string, (request: TestRequest) => Response> = {
     one.short = String(request.body.short ?? "");
     one.writtenBy = String(request.body.writtenBy ?? "");
     one.points = (request.body.points ?? []) as DemoIntent["points"];
-    one.document = (request.body.document ?? []) as DemoIntent["document"];
+    one.document = (request.body.document ?? one.document) as DemoIntent["document"];
     one.facts = (request.body.facts ?? []) as DemoIntent["facts"];
     return jsonResponse(intentBody(one));
   },
@@ -1642,7 +1654,7 @@ const routes: Record<string, (request: TestRequest) => Response> = {
     const name = pathID(request, 2);
     const found = roleCatalog().find((one) => one.name === name);
     return found
-      ? jsonResponse(found)
+      ? jsonResponse(found, 200, { ETag: fixtureETag(found.permissions) })
       : errorResponse("NOT_FOUND", "no such role", 404);
   },
 
@@ -1658,6 +1670,13 @@ const routes: Record<string, (request: TestRequest) => Response> = {
     const permissions =
       (request.body.permissions as string[] | undefined) ?? [];
     const existing = testBoard().customRoles.find((one) => one.name === name);
+    if (existing && request.headers.get("If-None-Match") === "*")
+      return errorResponse("PRECONDITION_FAILED", "Role already exists", 412);
+    const version = request.headers.get("If-Match");
+    if (version && (!existing || version !== fixtureETag(existing.permissions)))
+      return errorResponse("PRECONDITION_FAILED", "Role has changed", 412);
+    if (!existing && request.query.get("allowMissing") !== "true")
+      return errorResponse("NOT_FOUND", "no such role", 404);
     if (existing) existing.permissions = permissions;
     else testBoard().customRoles.push({ name, permissions });
     return jsonResponse({ name, builtin: false, permissions });
@@ -1672,6 +1691,9 @@ const routes: Record<string, (request: TestRequest) => Response> = {
         403,
       );
     }
+    const existing = testBoard().customRoles.find((one) => one.name === name);
+    if (existing && request.headers.get("If-Match") !== fixtureETag(existing.permissions))
+      return errorResponse("PRECONDITION_FAILED", "Role has changed", 412);
     const inUse =
       testBoard().users.some((one) => one.roles.includes(name)) ||
       testBoard().services.some((one) => one.roles.includes(name)) ||
@@ -1830,17 +1852,15 @@ const routes: Record<string, (request: TestRequest) => Response> = {
     const principal = pathID(request, 3);
     const current = allBindings().find(
       (one) => one.principal === principal,
-    )?.roles;
+    );
     if (!current) return errorResponse("NOT_FOUND", "no such binding", 404);
     const add = (request.body.add as string[] | undefined) ?? [];
     const remove = (request.body.remove as string[] | undefined) ?? [];
-    const next = [...new Set([...current, ...add])].filter(
+    const next = [...new Set([...current.roles, ...add])].filter(
       (one) => !remove.includes(one),
     );
     applyPrincipalRoles(principal, next);
-    return jsonResponse(
-      allBindings().find((one) => one.principal === principal),
-    );
+    return jsonResponse({ ...current, roles: next });
   },
 
   "DELETE /iam/bindings/principals/{id}": (request) => {
@@ -1849,13 +1869,9 @@ const routes: Record<string, (request: TestRequest) => Response> = {
   },
 
   "GET /federations": (request) => {
-    const filter = (request.query.get("name") ?? "").toLowerCase();
     return jsonResponse({
-      items: testBoard().federations.filter(
-        (one) =>
-          !filter ||
-          one.id.toLowerCase() === filter ||
-          one.name.toLowerCase() === filter,
+      items: testBoard().federations.filter((one) =>
+        matchesName(request.query.get("name"), one.id, one.name),
       ),
     });
   },
@@ -1871,7 +1887,7 @@ const routes: Record<string, (request: TestRequest) => Response> = {
     }
     const federation = federationOf(id, request.body);
     testBoard().federations.push(federation);
-    return jsonResponse(federation, 201, { ETag: federationETag(federation) });
+    return jsonResponse(federation, 201, { ETag: fixtureETag(federation) });
   },
 
   "GET /federations/{id}": (request) => {
@@ -1880,7 +1896,7 @@ const routes: Record<string, (request: TestRequest) => Response> = {
     );
     if (!federation)
       return errorResponse("NOT_FOUND", "no such federation", 404);
-    return jsonResponse(federation, 200, { ETag: federationETag(federation) });
+    return jsonResponse(federation, 200, { ETag: fixtureETag(federation) });
   },
 
   "PUT /federations/{id}": (request) => {
@@ -1894,7 +1910,7 @@ const routes: Record<string, (request: TestRequest) => Response> = {
         "supply If-Match with the ETag of the federation being replaced",
         428,
       );
-    if (condition !== federationETag(testBoard().federations[index]))
+    if (condition !== fixtureETag(testBoard().federations[index]))
       return errorResponse(
         "PRECONDITION_FAILED",
         "the federation changed; read it again before saving it",
@@ -1902,7 +1918,7 @@ const routes: Record<string, (request: TestRequest) => Response> = {
       );
     const federation = federationOf(id, request.body);
     testBoard().federations[index] = federation;
-    return jsonResponse(federation, 200, { ETag: federationETag(federation) });
+    return jsonResponse(federation, 200, { ETag: fixtureETag(federation) });
   },
 
   "DELETE /federations/{id}": (request) => {
@@ -2011,11 +2027,10 @@ function allBindings() {
     ...testBoard().users.map((one) => bindingBodyFor("user", one)),
     ...testBoard().services.map((one) => bindingBodyFor("service", one)),
     ...testBoard().grants.map((one) => bindingBodyForGrant(one)),
-  ];
+  ].filter((binding) => binding.roles.length > 0);
 }
 
-/** bindingBodyEmpty answers what a principal with no binding yet looks like,
- * for a PUT ?allowMissing=true that ended up granting no roles. */
+/** Writes return an empty role list when the last assignment disappears. */
 function bindingBodyEmpty(parsed: ParsedPrincipal): {
   principal: string;
   kind: "user" | "service" | "federation";
@@ -2067,9 +2082,9 @@ function applyPrincipalRoles(principal: string, roles: string[]): void {
 }
 
 /** Like the board's, the fixture's ETag changes with every stored field. */
-function federationETag(federation: Board["federations"][number]): string {
+function fixtureETag(value: object): string {
   let hash = 2166136261;
-  for (const character of JSON.stringify(federation))
+  for (const character of JSON.stringify(value))
     hash = Math.imul(hash ^ character.charCodeAt(0), 16777619) >>> 0;
   return `"${hash.toString(16)}"`;
 }

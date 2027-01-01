@@ -5,44 +5,26 @@ package storage_test
 import (
 	"context"
 	"errors"
-	"reflect"
-	"strings"
+	"slices"
 	"testing"
-
-	"code.kilantis.com/ordos-board/internal/storage"
 )
 
 func TestListPageContinuesAfterDeletingLastKey(t *testing.T) {
-	for _, backend := range []string{"disk", "s3"} {
-		t.Run(backend, func(t *testing.T) {
-			var store *storage.Store
-			var err error
-			if backend == "disk" {
-				store, err = storage.OnDisk(storage.Disk{Path: t.TempDir()})
-			} else {
-				_, server := newTestBucket("artifacts")
-				defer server.Close()
-				store, err = storage.InBucket(t.Context(), storage.S3{Endpoint: server.URL, Bucket: "artifacts", Region: "us-east-1", AccessKey: theKey, SecretKey: "secret"})
-			}
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer store.Close()
-			files := store.Files()
+	for _, backend := range stores(t) {
+		t.Run(backend.name, func(t *testing.T) {
+			files := backend.store.Files()
 			for _, key := range []string{"assets", "assets/a", "assets/b", "assets/c", "assets-other/a"} {
-				if err := files.Write(t.Context(), key, strings.NewReader("x"), 1); err != nil {
-					t.Fatal(err)
-				}
+				writeObject(t, files, key, "x")
 			}
 			first, next, err := files.ListPage(t.Context(), "assets", "", 2)
-			if err != nil || !reflect.DeepEqual(first, []string{"assets", "assets/a"}) || next != "assets/a" {
+			if err != nil || !slices.Equal(first, []string{"assets", "assets/a"}) || next != "assets/a" {
 				t.Fatalf("%v %q %v", first, next, err)
 			}
 			if err := files.Delete(t.Context(), next); err != nil {
 				t.Fatal(err)
 			}
 			second, next, err := files.ListPage(t.Context(), "assets", next, 2)
-			if err != nil || !reflect.DeepEqual(second, []string{"assets/b", "assets/c"}) {
+			if err != nil || !slices.Equal(second, []string{"assets/b", "assets/c"}) || next != "assets/c" {
 				t.Fatalf("%v %q %v", second, next, err)
 			}
 			last, next, err := files.ListPage(t.Context(), "assets", next, 2)

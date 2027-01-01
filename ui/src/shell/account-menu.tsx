@@ -11,6 +11,7 @@ import { Drawer } from "../parts/drawer";
 
 export function AccountMenu({ account }: { account?: string }) {
   const go = useNavigate();
+  const [signOutError, setSignOutError] = useState(false);
   const [changing, setChanging] = useState(false);
   return (
     <>
@@ -30,15 +31,24 @@ export function AccountMenu({ account }: { account?: string }) {
               void (async () => {
                 try {
                   await signOut();
-                } finally {
-                  queryClient.clear();
-                  await go({ to: "/sign-in" });
+                } catch (thrown) {
+                  // Without a session there is nothing left to end.
+                  if (
+                    !(thrown instanceof ApiFailure) ||
+                    thrown.error.code !== "FORBIDDEN"
+                  ) {
+                    setSignOutError(true);
+                    return;
+                  }
                 }
+                queryClient.clear();
+                await go({ to: "/sign-in", ignoreBlocker: true });
               })();
             },
           },
         ]}
       />
+      {signOutError && <p role="alert">Sign-out failed. Your session may still be active.</p>}
       {changing && <ChangePassword onClose={() => setChanging(false)} />}
     </>
   );

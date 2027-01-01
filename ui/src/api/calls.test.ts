@@ -24,27 +24,16 @@ test("webhook YAML preserves the identifier", () => {
 });
 
 test("invalid webhook YAML is rejected", () => {
-  for (const [source, why] of [
-    ["- a list", "a list is not a call"],
-    ["name: Discuss\nsurprise: yes\n", "a field nobody declared"],
-    [
-      "name: ''\ntrigger: t\nmethod: POST\nendpoint: https://a.example\n",
-      "an empty name",
-    ],
-    [
-      "name: n\ntrigger: t\nmethod: FETCH\nendpoint: https://a.example\nenabled: true\nauthentication: none\n",
-      "a method that is not one",
-    ],
-    [
-      "name: n\ntrigger: t\nmethod: POST\nendpoint: ftp://a.example\nenabled: true\nauthentication: none\n",
-      "an endpoint that is not HTTP",
-    ],
-    [
-      "name: n\ntrigger: t\nmethod: POST\nendpoint: https://user:x@a.example\nenabled: true\nauthentication: none\n",
-      "credentials in the address",
-    ],
+  const valid = callYaml(sample);
+  for (const [source, error] of [
+    ["- a list", "A call must be a YAML mapping."],
+    [valid + "surprise: yes\n", "Unknown call field."],
+    [callYaml({ ...sample, name: "" }), "name must be a non-empty string."],
+    [callYaml({ ...sample, method: "FETCH" }), "Invalid HTTP method."],
+    [callYaml({ ...sample, endpoint: "ftp://a.example" }), "Invalid endpoint."],
+    [callYaml({ ...sample, endpoint: "https://user:x@a.example" }), "Invalid endpoint."],
   ]) {
-    expect(() => parseCallYaml(source, sample), why).toThrow();
+    expect(() => parseCallYaml(source, sample)).toThrow(error);
   }
 });
 
@@ -63,4 +52,11 @@ test("webhook YAML preserves authentication", () => {
       sample,
     ),
   ).toThrow();
+});
+
+test("webhook YAML preserves empty bodies and explicit JSON null", () => {
+  for (const body of ["", "null"]) {
+    const call = {...sample, body};
+    expect(parseCallYaml(callYaml(call), call).body).toBe(body);
+  }
 });

@@ -4,6 +4,9 @@
 package intent
 
 import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/json"
 	"fmt"
 	"time"
 
@@ -23,6 +26,14 @@ type Section struct {
 	Items []string       `json:"items,omitempty"`
 	// Open marks a section holding a question nobody has answered yet.
 	Open bool `json:"open,omitempty"`
+}
+
+// UnmarshalJSON keeps arbitrary numbers in section data exact across reads and edits.
+func (s *Section) UnmarshalJSON(data []byte) error {
+	type section Section
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.UseNumber()
+	return decoder.Decode((*section)(s))
 }
 
 // A Point is a titled paragraph of the summary shown above the document.
@@ -69,6 +80,16 @@ type Intent struct {
 	Moved   time.Time `json:"moved"`
 }
 
+// ETag identifies the document fields. The state, the priority and the
+// dependencies do not change it.
+func (i Intent) ETag() string {
+	data, err := json.Marshal([]any{i.ID, i.Title, i.Want, i.Short, i.Points, i.Document, i.Facts, i.WrittenBy})
+	if err != nil {
+		return ""
+	}
+	return fmt.Sprintf(`"%x"`, sha256.Sum256(data))
+}
+
 // Written reports whether the intent has a document. An intent with none is an
 // idea on the roadmap waiting to be written.
 func (i Intent) Written() bool { return len(i.Document) > 0 }
@@ -95,9 +116,7 @@ func (i Intent) Question() string {
 	return ""
 }
 
-// The limits below bound one intent's document. They keep a single row, a
-// single response and a single screen within a size a person can read; they are
-// the tracker's policy, not a storage limit.
+// Size limits for intent fields and encoded documents.
 const (
 	MaxIDBytes       = 64
 	MaxTitleBytes    = 200
@@ -113,7 +132,7 @@ const (
 func (i Intent) Check() error {
 	var faults validate.Errors
 	if !isIdentifier(i.ID) {
-		faults.Add("id", fmt.Sprintf("1 to %d letters, digits, dashes or dots", MaxIDBytes), validate.Quote(i.ID))
+		faults.Add("id", fmt.Sprintf("1 to %d letters, digits, underscores, dashes or dots", MaxIDBytes), validate.Quote(i.ID))
 	}
 	if i.Title == "" || len(i.Title) > MaxTitleBytes {
 		faults.Add("title", fmt.Sprintf("a title of 1 to %d bytes", MaxTitleBytes), validate.Quote(i.Title))

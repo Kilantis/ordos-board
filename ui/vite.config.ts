@@ -58,7 +58,7 @@ export default defineConfig({
     dedupe: ["react", "react-dom"],
   },
   server: {
-    fs: { allow: [fileURLToPath(new URL("..", import.meta.url))] },
+    fs: { allow: [fileURLToPath(new URL(".", import.meta.url)), designSystem] },
     host,
     allowedHosts,
     proxy: {

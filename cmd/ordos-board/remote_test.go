@@ -38,3 +38,34 @@ func TestRemoteFlagsAfterArguments(t *testing.T) {
 		t.Fatalf("args=%v roles=%v enabled=%v", flags.Args(), roles.values, *enabled)
 	}
 }
+
+func TestMissingFlagValueNeverConsumesAccount(t *testing.T) {
+	flags := flag.NewFlagSet("update", flag.ContinueOnError)
+	flags.String("name", "", "display name")
+	var out bytes.Buffer
+	if err := parseRemoteFlags(flags, &out, []string{"ana", "--name"}); err == nil {
+		t.Error("accepted missing flag value")
+	}
+}
+
+func TestRemoteFlagsKeepEndOfOptions(t *testing.T) {
+	flags := flag.NewFlagSet("update", flag.ContinueOnError)
+	local := flags.Bool("local", false, "local only")
+	var out bytes.Buffer
+	if err := parseRemoteFlags(flags, &out, []string{"--", "--local"}); err != nil || *local || flags.Arg(0) != "--local" {
+		t.Errorf("positional treated as flag: %v", err)
+	}
+}
+
+func TestServerMustBeAnOrigin(t *testing.T) {
+	for _, server := range []string{"ftp://example.test", "https://name:secret@example.test", "https://example.test?", "https://example.test/path", "//example.test"} {
+		if err := checkServerOrigin(server); err == nil || strings.Contains(err.Error(), "secret") {
+			t.Errorf("invalid origin result: %v", err)
+		}
+	}
+	for _, server := range []string{"http://example.test", "http://[::1]:8081", "https://board.example.test"} {
+		if err := checkServerOrigin(server); err != nil {
+			t.Error(err)
+		}
+	}
+}

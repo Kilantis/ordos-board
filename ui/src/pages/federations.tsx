@@ -40,7 +40,7 @@ export function Federations() {
   const can = useAllowed();
   const mayList = can("list-federations") === true;
   const mayCreate = can("create-federation") === true;
-  const mayUpdate = can("update-federation") === true;
+  const mayUpdate = can("get-federation", "update-federation") === true;
   const mayDelete = can("delete-federation") === true;
   const list = useQuery({
     queryKey: ["federations", name, page.cursor, size],
@@ -55,8 +55,7 @@ export function Federations() {
   ]);
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<string>();
-  // Saving replaces the version an edit started from, so the editor reads it
-  // with its ETag rather than from the list.
+  // Only the detail response includes the ETag needed to save edits.
   const version = useQuery({
     queryKey: ["federation-version", editing],
     queryFn: () => readFederation(editing ?? ""),
@@ -174,7 +173,7 @@ export function Federations() {
         <FederationEditor
           key={open.id}
           existing={version.data?.federation ?? open}
-          version={version.data}
+          version={version.isError ? undefined : version.data}
           versionError={version.isError}
           mayUpdate={mayUpdate}
           error={error}
@@ -263,7 +262,6 @@ function FederationEditor({
   remove,
 }: {
   existing?: Federation;
-  /** The stored version an edit starts from, with the ETag its save names. */
   version?: { federation: Federation; etag: string };
   versionError?: boolean;
   busy: boolean;
@@ -275,13 +273,14 @@ function FederationEditor({
   remove?: () => void;
 }) {
   const frame = useRef<HTMLDialogElement>(null);
-  // What the edit started from; a new federation is edited at once.
+  // Keep the original draft and ETag together across background refreshes.
   const [start, setStart] = useState<{ draft: Draft; etag: string }>();
   const [draft, setDraft] = useState<Draft>(draftOf(existing));
   const [audienceInput, setAudienceInput] = useState("");
   const startedFrom = existing ? start : { draft: draftOf(), etag: "" };
   // Losing the update permission returns an open edit to the read-only view.
   const editing = startedFrom !== undefined && (!existing || mayUpdate);
+  const incomplete = draft.attributes.some((one) => !one.name.trim() || !one.value);
   const dirty =
     editing &&
     (audienceInput !== "" ||
@@ -381,7 +380,7 @@ function FederationEditor({
         <form
           onSubmit={(event) => {
             event.preventDefault();
-            // An audience typed but not added is saved as if added.
+            if (incomplete) return;
             const typed = audienceInput.trim();
             const audiences =
               typed && !draft.audiences.includes(typed)
@@ -397,9 +396,7 @@ function FederationEditor({
                 caBundle: draft.caBundle.trim() || undefined,
                 // Names are slugs and may be trimmed; a template renders a
                 // value matched literally, so it is sent exactly as typed.
-                attributes: draft.attributes
-                  .filter((one) => one.name.trim() && one.value)
-                  .map((one) => ({ name: one.name.trim(), value: one.value })),
+                attributes: draft.attributes.map((one) => ({ name: one.name.trim(), value: one.value })),
                 subject: { value: draft.subject },
                 enabled: draft.enabled,
               },
@@ -502,16 +499,15 @@ function FederationEditor({
               />
             </label>
             <p className="drawer-caption">
-              What tells two callers of this federation apart, rendered from the
-              verified claims: {"{{sub}}"}, or {"{{repository}}:{{ref}}"}. A
-              claim that is missing or is not a string, number or boolean
-              rejects the token. Bindings can require it under the name
-              &quot;subject&quot;.
+              Identify each caller by verified claims such as {"{{sub}}"} or{" "}
+              {"{{repository}}:{{ref}}"}. Bindings can match this value using
+              &quot;subject&quot;. The board rejects tokens if a required claim
+              is missing or its value is not a string, number or boolean.
             </p>
             <p className="drawer-caption">
-              Attributes render other values a binding can require. Text outside
-              the braces is literal; a nested claim is a path,{" "}
-              {"{{actor/login}}"}.
+              Define other values for bindings to match below. Use a slash for
+              nested claims, as in {"{{actor/login}}"}. Text outside the braces
+              is literal.
             </p>
             {draft.attributes.map((one, index) => (
               <div className="iam-pair" key={index}>
@@ -572,6 +568,7 @@ function FederationEditor({
               Add an attribute
             </Button>
 
+            {incomplete && <p role="alert">Complete or remove each attribute before saving.</p>}
             <details>
               <summary>CA bundle (advanced)</summary>
               <label>
@@ -596,7 +593,7 @@ function FederationEditor({
               <Button
                 variant="primary"
                 type="submit"
-                disabled={busy || !draft.id.trim() || !draft.issuer.trim()}
+                disabled={busy || incomplete || !draft.id.trim() || !draft.issuer.trim()}
               >
                 {busy
                   ? "Saving…"

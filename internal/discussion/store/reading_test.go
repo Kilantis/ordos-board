@@ -28,8 +28,7 @@ func TestDelayedReadMarkerDoesNotMoveBackwards(t *testing.T) {
 	}
 }
 
-// What is unread is what somebody else said and this person has not read.
-func TestUnreadCountsWhatSomebodyElseSaid(t *testing.T) {
+func TestUnreadExcludesOwnComments(t *testing.T) {
 	s := open(t)
 	start := time.Now()
 	say(t, s, work, person("ana"), "Can we start this?", start)
@@ -63,9 +62,7 @@ func TestUnreadCountsWhatSomebodyElseSaid(t *testing.T) {
 	}
 }
 
-// A comment written after somebody read the thread is unread again, and reading
-// does not acknowledge what was said afterwards.
-func TestReadingIsUpToAMomentAndNotForever(t *testing.T) {
+func TestCommentsAfterTheReadMarkerAreUnread(t *testing.T) {
 	s := open(t)
 	start := time.Now()
 	first := say(t, s, work, automation(), "Coding it now.", start)

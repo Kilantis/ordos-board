@@ -9,16 +9,17 @@ import (
 	"code.kilantis.com/ordos-board/internal/access"
 )
 
-// A zero-role account cannot demote itself out of "last administrator" if it
-// was never one, but creating one at all must succeed as long as another
-// administrator remains — this is the ordinary account creation path, not
-// the store-level guard test.
 func TestZeroRoleAccountCreationOverHTTP(t *testing.T) {
 	b := serve(t)
 	admin := b.account(t, "ana", access.RoleAdmin)
 	created := admin.send(t, request{method: http.MethodPost, path: "/iam/serviceAccounts/placeholder",
 		body: map[string]any{}})
-	if created.status != http.StatusCreated {
-		t.Fatalf("creating a zero-role service account: %d %s", created.status, created.raw)
+	mustStatus(t, created, http.StatusCreated, "create a service account without roles")
+	var account struct {
+		Roles []access.Role `json:"roles"`
+	}
+	created.into(t, &account)
+	if account.Roles == nil || len(account.Roles) != 0 {
+		t.Errorf("expected an empty roles array, got %s", created.raw)
 	}
 }

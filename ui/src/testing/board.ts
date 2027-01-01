@@ -27,8 +27,7 @@ export interface TestMessage {
   edited?: string;
 }
 
-/** A configured state as these records hold it, before it has a key. There
- * is no grouping or roadmap status above a state anymore. */
+/** State fixture before key assignment. */
 export interface DeclaredState {
   state: string;
   note: string;
@@ -42,12 +41,10 @@ export function ago(seconds: number): string {
   return new Date(opened - seconds * 1000).toISOString();
 }
 
-/** minutes, hours and days, so the moments below are read as the drawings write them. */
 const minute = 60;
 const hour = 60 * minute;
 const day = 24 * hour;
 
-/** The one account this invented installation signs in. */
 export const account = "tester@example.invalid";
 
 /** Example run workflows reported by the external service. */
@@ -72,17 +69,13 @@ export const refining = [
 export interface DemoIntent {
   intent: string;
   title: string;
-  /** The half-line the roadmap draws under the title. */
   want: string;
   state: string;
   /** When it last moved. */
   moved: number;
-  /** The workflow working it, and how far it has got. */
   workflow?: string[];
   step?: number;
-  /** What the list says about this row, where anything needs saying. */
   summary?: string;
-  /** Where a run ended rather than moved on. */
   ended?: string;
   branch?: string;
   request?: string;
@@ -103,19 +96,6 @@ export interface DemoIntent {
     reason: string;
     since: number;
   };
-}
-
-/** Read criteria from the document so list and detail views stay consistent. */
-export function criteria(intent: DemoIntent): string[] {
-  return (
-    intent.document.find((section) => section.title === "criteria")?.items ?? []
-  );
-}
-
-export function open(intent: DemoIntent): string | undefined {
-  const section = intent.document.find((one) => one.open === true);
-  const body = section?.body;
-  return body === undefined || body === "Nothing." ? undefined : body;
 }
 
 export function runProgress(intent: DemoIntent): RunProgress | undefined {
@@ -154,10 +134,8 @@ export function steps(intent: DemoIntent): RunStep[] {
   }));
 }
 
-/* ── the process this installation declares ─────────────────────────────── */
 
-/** Demo process; stopped is outside the normal sequence. There is no
- * grouping or roadmap status above a state anymore. */
+/** Stopped is outside the normal sequence. */
 export const declared: {
   stages: DeclaredState[];
   exceptionStates: DeclaredState[];
@@ -212,7 +190,6 @@ export const declared: {
   ],
 };
 
-/* ── the project ────────────────────────────────────────────────────────── */
 
 /** Demo intents, independent of the current ordos implementation. */
 export const intentRecords: DemoIntent[] = [
@@ -876,7 +853,6 @@ export function findIntent(id: string): DemoIntent | undefined {
   return intentRecords.find((one) => one.intent === id);
 }
 
-/* ── the proofs recorded on this project ────────────────────────────────── */
 
 /** Fictional proof fixtures, including a stopped recording. */
 export const files: Record<string, Recorded> = {
@@ -910,9 +886,7 @@ export const files: Record<string, Recorded> = {
   },
 };
 
-/** What the board holds about each recorded file beyond the file itself: what
- * it counted in it, and when it received it. Whether the reader has read it
- * is tracked separately, by version, since a new recording is always unread. */
+/** Counts and timestamps for proof summaries. */
 export const about: Record<
   string,
   {
@@ -963,7 +937,6 @@ export function verdict(named: string): Verdict {
   return files[named].verdict;
 }
 
-/* ── what the board answers ─────────────────────────────────────────────── */
 
 // Restore mutable fixtures between tests.
 const pristine = {
@@ -981,4 +954,9 @@ export function restore(): void {
   for (const key of Object.keys(files)) delete files[key];
   Object.assign(files, structuredClone(pristine.proofs));
   order = [...pristine.order];
+}
+
+export function openQuestion(intent: DemoIntent): string | undefined {
+  const body = intent.document.find((section) => section.open)?.body;
+  return body === "Nothing." ? undefined : body;
 }

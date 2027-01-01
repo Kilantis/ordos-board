@@ -26,7 +26,7 @@ function call(): Webhook {
 
 const knownTriggers = [
   "intent.comment",
-  "proof.comment",
+  "proof.created",
   "topic.message",
   "coding",
 ];

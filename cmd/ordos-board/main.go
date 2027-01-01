@@ -41,13 +41,7 @@ func main() {
 	}
 }
 
-// run dispatches one command. Local maintenance commands (serve, the
-// default; check; recover-admin) operate on this directory's own
-// configuration and storage.
-// login, logout and every resource noun (user, service-account, role,
-// permission, federation, iam-binding) instead act as an authenticated HTTPS
-// client against a running server named by a prior `ordos-board login`, and are
-// dispatched first so they never touch local configuration at all.
+// Remote commands use the saved login and never open a local board.
 func run(arguments []string) error {
 	if len(arguments) > 0 {
 		if handled, err := runRemote(context.Background(), os.Stdout, arguments[0], arguments[1:]); handled {
@@ -91,6 +85,14 @@ func run(arguments []string) error {
 	dir, err := os.Getwd()
 	if err != nil {
 		return err
+	}
+	if command == "recover-admin" {
+		if c.InitialPassword == "" {
+			return errors.New("recover-admin requires initial-password in the secrets file")
+		}
+		if _, err := os.Stat(c.Database.Path); err != nil {
+			return fmt.Errorf("recover-admin requires the existing board database: %w", err)
+		}
 	}
 	unlock, err := lockStartup(c.Database.Path)
 	if err != nil {

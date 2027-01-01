@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"code.kilantis.com/ordos-board/internal/db"
 	"code.kilantis.com/ordos-board/internal/notification"
@@ -44,7 +45,11 @@ func New(database *db.Database) *Store { return &Store{database: database} }
 // webhook is configured to receive it.
 func (s *Store) Record(ctx context.Context, kind, intent, summary string, now time.Time) (notification.Notification, error) {
 	if len(summary) > notification.MaxSummaryBytes {
-		summary = summary[:notification.MaxSummaryBytes]
+		end := notification.MaxSummaryBytes
+		for end > 0 && !utf8.RuneStart(summary[end]) {
+			end--
+		}
+		summary = summary[:end]
 	}
 	one := notification.Notification{
 		ID: db.NewID("n", now), Kind: kind, Intent: intent, Summary: summary, At: now.UTC(),
@@ -217,12 +222,7 @@ func (s *Store) MarkIntentRead(ctx context.Context, account, intent string, now 
 	})
 }
 
-// Unread reports whether each intent has unread notifications of the given kinds.
-func (s *Store) Unread(ctx context.Context, account string, intents []string, kinds []string) (map[string]bool, error) {
-	pending := map[string]bool{}
-	if len(intents) == 0 {
-		return pending, nil
-	}
+func unreadFilter(account string, intents, kinds []string) (string, []any) {
 	var values []any
 	where := []string{"intent IN (" + db.Placeholders(len(intents)) + ")"}
 	for _, id := range intents {
@@ -234,11 +234,20 @@ func (s *Store) Unread(ctx context.Context, account string, intents []string, ki
 			values = append(values, kind)
 		}
 	}
+	where = append(where, "NOT EXISTS (SELECT 1 FROM notification_reading r WHERE r.account = ? AND r.notification = n.id)")
+	return strings.Join(where, " AND "), append(values, account)
+}
+
+// Unread reports whether each intent has unread notifications of the given kinds.
+func (s *Store) Unread(ctx context.Context, account string, intents []string, kinds []string) (map[string]bool, error) {
+	pending := map[string]bool{}
+	if len(intents) == 0 {
+		return pending, nil
+	}
+	where, values := unreadFilter(account, intents, kinds)
 	err := s.database.Read(ctx, func(tx *sql.Tx) error {
 		rows, err := tx.QueryContext(ctx,
-			"SELECT DISTINCT intent FROM notifications n WHERE "+strings.Join(where, " AND ")+
-				" AND NOT EXISTS (SELECT 1 FROM notification_reading r WHERE r.account = ? AND r.notification = n.id)",
-			append(values, account)...)
+			"SELECT DISTINCT intent FROM notifications n WHERE "+where, values...)
 		if err != nil {
 			return fmt.Errorf("reading the unread notifications: %w", err)
 		}
@@ -261,22 +270,10 @@ func (s *Store) UnreadCounts(ctx context.Context, account string, intents []stri
 	if len(intents) == 0 {
 		return counts, nil
 	}
-	var values []any
-	where := []string{"intent IN (" + db.Placeholders(len(intents)) + ")"}
-	for _, id := range intents {
-		values = append(values, id)
-	}
-	if len(kinds) > 0 {
-		where = append(where, "kind IN ("+db.Placeholders(len(kinds))+")")
-		for _, kind := range kinds {
-			values = append(values, kind)
-		}
-	}
+	where, values := unreadFilter(account, intents, kinds)
 	err := s.database.Read(ctx, func(tx *sql.Tx) error {
 		rows, err := tx.QueryContext(ctx,
-			"SELECT intent, COUNT(*) FROM notifications n WHERE "+strings.Join(where, " AND ")+
-				" AND NOT EXISTS (SELECT 1 FROM notification_reading r WHERE r.account = ? AND r.notification = n.id)"+
-				" GROUP BY intent", append(values, account)...)
+			"SELECT intent, COUNT(*) FROM notifications n WHERE "+where+" GROUP BY intent", values...)
 		if err != nil {
 			return fmt.Errorf("counting the unread notifications: %w", err)
 		}

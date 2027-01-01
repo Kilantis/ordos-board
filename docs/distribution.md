@@ -35,7 +35,8 @@ docker network inspect ordos >/dev/null 2>&1 || docker network create ordos
 docker compose up -d --build
 ```
 
-Open <https://localhost:8443>. The certificate is self-signed. The initial account
+Trust the generated CA certificate in `./data/tls/ca.pem` in your browser and
+open <https://localhost:8443>. The initial account
 is `admin`, with the password set in `secrets.yaml`. Configuration, secrets and
 `./data` are mounted from this directory. To connect remotely, change the port's
 host address and the public `api-url` in config.yaml.

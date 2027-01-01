@@ -158,8 +158,9 @@ export interface Dependency {
 
 /** Intent detail, including dependencies and discussion. */
 export interface Intent extends SnapshotMetadata {
-  /** Prevents document, dependency and run edits until reopened; independent
-   * of which state the intent is in. */
+  /** Version of the document fields. */
+  etag?: string;
+  /** Blocks document edits, dependency changes and workflow transitions. */
   closed: boolean;
   /** Unread proof, comment or merge-request-ready notification. */
   pending: boolean;
@@ -229,13 +230,13 @@ export interface Proof extends SnapshotMetadata {
   recorded: string;
 }
 
-/** What somebody signs in with. */
+/** Account ID and password for browser sign-in. */
 export interface Credentials {
   account: string;
   password: string;
 }
 
-/** Who is signed in, until when, and what they may do. */
+/** Signed-in account, permissions and session expiry. */
 export interface Session {
   account: string;
   name: string;

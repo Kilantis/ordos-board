@@ -16,8 +16,6 @@ import (
 // Errors callers distinguish with errors.Is.
 var (
 	// ErrStale reports a save built on a version that is no longer current.
-	// Somebody else saved in between, and overwriting their change silently is
-	// not a thing a settings screen should do.
 	ErrStale = errors.New("the configuration changed since it was read")
 
 	// ErrStateInUse reports removing a process state that intents are in,

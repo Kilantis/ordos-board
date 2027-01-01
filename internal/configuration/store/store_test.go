@@ -17,8 +17,7 @@ import (
 	"code.kilantis.com/ordos-board/internal/process"
 )
 
-// open returns a configuration store, and the intent store whose rows are what
-// makes removing a state in use impossible.
+// Both stores share a database so intent references constrain state removal.
 func open(t *testing.T) (*store.Store, *intentStore.Store) {
 	t.Helper()
 	database, err := db.Memory(t.Context())
@@ -246,18 +245,12 @@ func TestReassignMovesIntentsWhenRemovingAState(t *testing.T) {
 		}
 	}
 
-	// Reject empty state keys and reassignment to the same state.
-	current = saved
-	stillWithout := current
-	stillWithout.Process.States = nil
-	for _, state := range current.Process.States {
-		if state.Key != "written" {
-			stillWithout.Process.States = append(stillWithout.Process.States, state)
+	for _, reassign := range []map[string]string{
+		{"": "written"}, {"written": ""}, {"written": "written"},
+	} {
+		if _, err := configured.Save(t.Context(), saved, saved.Version, reassign, time.Now()); !errors.Is(err, configuration.ErrInvalidReassign) {
+			t.Errorf("reassign %v: got %v, want ErrInvalidReassign", reassign, err)
 		}
-	}
-	if _, err := configured.Save(t.Context(), stillWithout, current.Version,
-		map[string]string{"written": "written"}, time.Now()); !errors.Is(err, configuration.ErrInvalidReassign) {
-		t.Errorf("reassigning a state to itself: got %v, want ErrInvalidReassign", err)
 	}
 }
 

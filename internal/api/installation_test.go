@@ -344,8 +344,11 @@ func TestAccountAndKeyIDsRemainAddressable(t *testing.T) {
 	// needed percent-encoding to stay one URL path segment.
 	for _, id := range []string{"team/service", `team\service`} {
 		for _, path := range []string{"/iam/users", "/iam/serviceAccounts"} {
-			answer := admin.send(t, request{method: http.MethodPost, path: path + "/" + url.PathEscape(id),
-				body: map[string]any{"password": "a valid long password"}})
+			body := map[string]any{}
+			if path == "/iam/users" {
+				body["password"] = "a valid long password"
+			}
+			answer := admin.send(t, request{method: http.MethodPost, path: path + "/" + url.PathEscape(id), body: body})
 			mustStatus(t, answer, http.StatusBadRequest, "refusing a path-like account id")
 		}
 	}
@@ -383,5 +386,25 @@ func TestStateRenamePreservesIntentClosure(t *testing.T) {
 	response.into(t, &one)
 	if !one.Closed || one.State != "written" {
 		t.Fatalf("rename changed closure or state: %+v", one)
+	}
+}
+
+func TestWebhookStaleWrite(t *testing.T) {
+	b := serve(t)
+	a := b.account(t, "admin", access.RoleAdmin)
+	call := map[string]any{"id": "start", "name": "First", "trigger": "coding", "method": "POST", "endpoint": "https://example.test/run", "authentication": "none", "enabled": false}
+	created := a.send(t, request{method: http.MethodPost, path: "/webhooks", body: call})
+	mustStatus(t, created, http.StatusCreated, "create")
+	const path = "/webhooks/start"
+	header := map[string]string{"If-Match": created.header.Get("ETag")}
+	call["name"] = "Second"
+	mustStatus(t, a.send(t, request{method: http.MethodPut, path: path, body: call, headers: header}), 200, "replace")
+	call["name"] = "Lost"
+	mustStatus(t, a.send(t, request{method: http.MethodPut, path: path, body: call, headers: header}), 412, "stale replace")
+	mustStatus(t, a.send(t, request{method: http.MethodDelete, path: path, headers: header}), 412, "stale removal")
+	var list struct{ Items []struct{ Name, ETag string } }
+	a.get(t, "/webhooks").into(t, &list)
+	if len(list.Items) != 1 || list.Items[0].Name != "Second" || list.Items[0].ETag == "" || list.Items[0].ETag != a.get(t, path).header.Get("ETag") {
+		t.Fatal(list)
 	}
 }

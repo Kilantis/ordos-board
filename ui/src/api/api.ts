@@ -32,7 +32,8 @@ export type * from "./models";
 /** API adapters. Screen models live in models.ts; HTTP response types stay here. */
 import { ApiFailure, setCSRFToken, read, write } from "./http";
 
-function sessionOf(body: SessionBody): Session {
+function applySession(body: SessionBody): Session {
+  setCSRFToken(body.csrf);
   return {
     account: body.account.id,
     name: body.account.name,
@@ -110,6 +111,7 @@ interface ProofBody {
 }
 
 interface IntentBody {
+  etag: string;
   closed: boolean;
   pending: boolean;
   position: number;
@@ -147,7 +149,6 @@ interface CommentBody {
   mine: boolean;
 }
 
-/** What the board answers about a session. */
 interface SessionBody {
   account: {
     id: string;
@@ -159,8 +160,6 @@ interface SessionBody {
   csrf: string;
   permissions: string[];
 }
-
-/* Turning the board's shapes into the ones the screens draw. */
 
 function processDefinitionOf(body: ProcessBody): ProcessDefinition {
   const states = body.states.map((one): ProcessState => ({
@@ -243,8 +242,7 @@ function stepsOf(run: RunBody | undefined): RunStep[] {
 export function session(): Promise<ApiResult<Session>> {
   return result(async () => {
     const answered = await read<SessionBody>("/auth/me");
-    setCSRFToken(answered.csrf);
-    return sessionOf(answered);
+    return applySession(answered);
   });
 }
 
@@ -252,12 +250,11 @@ export function session(): Promise<ApiResult<Session>> {
 export function renewSession(): Promise<ApiResult<Session>> {
   return result(async () => {
     const answered = await write<SessionBody>("POST", "/auth/renew");
-    setCSRFToken(answered.csrf);
-    return sessionOf(answered);
+    return applySession(answered);
   });
 }
 
-/** Read the configured process, which every screen draws states from. */
+/** Read the process states shared by all screens. */
 export function processDefinition(): Promise<ApiResult<ProcessDefinition>> {
   return result(async () =>
     processDefinitionOf(await read<ProcessBody>("/process")),
@@ -368,6 +365,7 @@ export function intent(
       return {
         updatedAt: body.updatedAt,
         intent: body.id,
+        etag: body.etag,
         closed: body.closed,
         pending: body.pending,
         position: body.position,
@@ -402,7 +400,7 @@ export function intent(
 /** Post a comment to the intent thread, tagging it with the filed proof
  * when it was written from the Proof tab. */
 export function comment(
-  named: string,
+  intentID: string,
   text: string,
   files: Attachment[],
   proof?: string,
@@ -411,17 +409,17 @@ export function comment(
     const attached = files
       .map((file) => file.id)
       .filter((id): id is string => Boolean(id));
-    await write("POST", `/intents/${encodeURIComponent(named)}/comments`, {
+    await write("POST", `/intents/${encodeURIComponent(intentID)}/comments`, {
       body: { text, files: attached, proof },
     });
   });
 }
 
-/** Update an intent document without changing its state or priority. */
+/** Update document fields. Supply the original ETag to detect concurrent edits. */
 export function writeIntent(
   id: string,
-  written: { title: string; want: string } & Partial<
-    Pick<Intent, "short" | "points" | "document" | "facts" | "writtenBy">
+  { etag, ...written }: { title: string; want: string } & Partial<
+    Pick<Intent, "etag" | "short" | "points" | "document" | "facts" | "writtenBy">
   >,
 ): Promise<ApiResult<void>> {
   return result(
@@ -432,14 +430,14 @@ export function writeIntent(
           title: written.title.trim(),
           want: written.want.trim(),
         },
+        headers: etag ? { "If-Match": etag } : {},
       });
     },
     { intent: id },
   );
 }
 
-/** Close an intent without changing its workflow state. Closed intents
- * reject document, dependency and run edits until reopened. */
+/** Close an intent in its current state. Run reports remain available. */
 export function closeIntent(id: string): Promise<ApiResult<void>> {
   return result(
     async () => {
@@ -459,50 +457,27 @@ export function reopenIntent(id: string): Promise<ApiResult<void>> {
   );
 }
 
-/** Replace an intent's outgoing dependencies in full. */
-function replaceDependencies(
-  id: string,
-  after: string[],
-): Promise<ApiResult<void>> {
+/** Add or remove one outgoing dependency. */
+function changeDependency(id: string, after: string, add: boolean): Promise<ApiResult<void>> {
   return result(async () => {
+    const current = await read<{ after: IntentBody[] }>(
+      `/intents/${encodeURIComponent(id)}/dependencies`,
+    );
+    const dependencies = new Set(current.after.map((one) => one.id));
+    if (add) dependencies.add(after.trim());
+    else dependencies.delete(after);
     await write("PATCH", `/intents/${encodeURIComponent(id)}`, {
-      body: { dependencies: after },
+      body: { dependencies: [...dependencies] },
     });
   });
 }
 
-/** Record that an intent comes after another. */
-export async function dependOn(
-  id: string,
-  after: string,
-): Promise<ApiResult<void>> {
-  return result(async () => {
-    const current = await read<{ after: IntentBody[] }>(
-      `/intents/${encodeURIComponent(id)}/dependencies`,
-    );
-    const next = [
-      ...new Set([...current.after.map((one) => one.id), after.trim()]),
-    ];
-    const saved = await replaceDependencies(id, next);
-    if (!saved.ok) throw new ApiFailure(saved.error);
-  });
+export function dependOn(id: string, after: string) {
+  return changeDependency(id, after, true);
 }
 
-/** Remove a dependency. */
-export async function removeDependency(
-  id: string,
-  after: string,
-): Promise<ApiResult<void>> {
-  return result(async () => {
-    const current = await read<{ after: IntentBody[] }>(
-      `/intents/${encodeURIComponent(id)}/dependencies`,
-    );
-    const next = current.after
-      .map((one) => one.id)
-      .filter((one) => one !== after);
-    const saved = await replaceDependencies(id, next);
-    if (!saved.ok) throw new ApiFailure(saved.error);
-  });
+export function removeDependency(id: string, after: string) {
+  return changeDependency(id, after, false);
 }
 
 /** Address one comment within its parent resource. */
@@ -636,7 +611,8 @@ export async function uploadFile(file: File): Promise<Attachment> {
     {
       raw: file,
       headers: {
-        "X-File-Name": file.name,
+        // Fetch expects header values as byte strings. The board reads UTF-8.
+        "X-File-Name": String.fromCharCode(...new TextEncoder().encode(file.name)),
         "Content-Type": file.type || "application/octet-stream",
       },
     },
@@ -652,18 +628,14 @@ export async function signIn(
     const answered = await write<SessionBody>("POST", "/auth/login", {
       body: { account: credentials.account, password: credentials.password },
     });
-    setCSRFToken(answered.csrf);
-    return sessionOf(answered);
+    return applySession(answered);
   });
 }
 
 /** Sign out, and forget the token that went with the session. */
 export async function signOut(): Promise<void> {
-  try {
-    await write("POST", "/auth/logout");
-  } finally {
-    setCSRFToken("");
-  }
+  await write("POST", "/auth/logout");
+  setCSRFToken("");
 }
 
 export {

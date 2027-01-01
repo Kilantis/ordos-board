@@ -23,35 +23,35 @@ type nounTable struct {
 	verbs   map[string]verb
 }
 
-func newNoun(summary string, entries ...struct {
+type namedVerb struct {
 	name string
-	v    verb
-}) nounTable {
+	verb
+}
+
+func newNoun(summary string, entries ...namedVerb) nounTable {
 	table := nounTable{summary: summary, verbs: map[string]verb{}}
 	for _, entry := range entries {
 		table.order = append(table.order, entry.name)
-		table.verbs[entry.name] = entry.v
+		table.verbs[entry.name] = entry.verb
 	}
 	return table
 }
 
-func entry(name, summary string, run verbFunc) struct {
-	name string
-	v    verb
-} {
-	return struct {
-		name string
-		v    verb
-	}{name, verb{summary: summary, run: run}}
+func entry(name, summary string, run verbFunc) namedVerb {
+	return namedVerb{name, verb{summary: summary, run: run}}
 }
 
 func identityVerbs(r identityCommands) nounTable {
-	return newNoun(r.noun+" accounts",
-		entry("list", "List "+r.noun+" accounts", r.list),
-		entry("show", "Read one "+r.noun+" account", r.show),
-		entry("create", "Create a "+r.noun+" account", r.create),
-		entry("update", "Update a "+r.noun+" account", r.update),
-		entry("delete", "Delete a "+r.noun+" account", r.delete),
+	label := "user account"
+	if r.noun == "service-account" {
+		label = "service account"
+	}
+	return newNoun(label+"s",
+		entry("list", "List "+label+"s", r.list),
+		entry("show", "Read one "+label, r.show),
+		entry("create", "Create a "+label, r.create),
+		entry("update", "Update a "+label, r.update),
+		entry("delete", "Delete a "+label, r.delete),
 	)
 }
 
@@ -59,7 +59,7 @@ func serviceAccountKeyVerbs() nounTable {
 	r := identityCommands{noun: "service-account", path: "/iam/serviceAccounts"}
 	return newNoun("a service account's public keys",
 		entry("list", "List public keys", r.keyList),
-		entry("generate", "Download new credentials", r.keyGenerate),
+		entry("generate", "Generate credentials locally and register the public key", r.keyGenerate),
 		entry("add", "Register or generate a key", r.keyAdd),
 		entry("delete", "Revoke a key", r.keyDelete),
 	)
@@ -82,7 +82,7 @@ func remoteNouns() map[string]nounTable {
 	nouns := map[string]nounTable{
 		"user": identityVerbs(identityCommands{noun: "user", path: "/iam/users"}),
 		"role": newNoun("custom roles",
-			entry("list", "List every role, builtin and custom", roleList),
+			entry("list", "List built-in and custom roles", roleList),
 			entry("show", "Read one role's permissions", roleShow),
 			entry("create", "Create a custom role", roleSave(true)),
 			entry("update", "Replace a custom role's permissions", roleSave(false)),
@@ -100,7 +100,7 @@ func remoteNouns() map[string]nounTable {
 			entry("enable", "Re-enable a federation", federationSetEnabled(true)),
 			entry("disable", "Disable a federation immediately", federationSetEnabled(false)),
 		),
-		"iam-binding": newNoun("central principal-to-roles bindings",
+		"iam-binding": newNoun("role assignments",
 			entry("list", "List every principal's roles", bindingList),
 			entry("create", "Create a binding for a principal that has none yet", bindingCreate),
 			entry("show", "Read one binding", bindingShow),
@@ -109,9 +109,7 @@ func remoteNouns() map[string]nounTable {
 		),
 		"service-account": identityVerbs(identityCommands{noun: "service-account", path: "/iam/serviceAccounts"}),
 	}
-	// attribute, subject and key take a nested command of their own; they are
-	// listed here so top-level help shows them, and dispatched in runRemote by
-	// looking up the same table a second time.
+	// Include nested commands in help. runRemote dispatches their subcommands.
 	federation := nouns["federation"]
 	federation.order = append(federation.order, "attribute", "subject")
 	federation.verbs["attribute"] = verb{summary: "Render attributes from claims (see `ordos-board federation attribute --help`)"}
@@ -175,12 +173,12 @@ func printRemoteHelp(out io.Writer) {
 	fmt.Fprintln(out, "Remote commands (act on a server named by `ordos-board login <url>`):")
 	fmt.Fprintln(out, "  ordos-board login <url> [--account ID] [--password PASS] [--credentials FILE]")
 	fmt.Fprintln(out, "  ordos-board logout [--local]")
-	names := make([]string, 0)
-	for name := range remoteNouns() {
+	nouns := remoteNouns()
+	names := make([]string, 0, len(nouns))
+	for name := range nouns {
 		names = append(names, name)
 	}
 	sort.Strings(names)
-	nouns := remoteNouns()
 	for _, name := range names {
 		fmt.Fprintf(out, "  ordos-board %s <command> ...   %s\n", name, nouns[name].summary)
 	}

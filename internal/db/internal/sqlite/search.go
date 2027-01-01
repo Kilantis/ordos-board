@@ -14,6 +14,11 @@ import (
 
 // Search and ordering use the same Unicode behavior across browser locales.
 func init() {
+	// SQLite's lower() handles only ASCII. IAM searches preserve accents.
+	driverSQLite.MustRegisterDeterministicScalarFunction("unicode_lower", 1, func(_ *driverSQLite.FunctionContext, args []driver.Value) (driver.Value, error) {
+		text, _ := args[0].(string)
+		return strings.ToLower(text), nil
+	})
 	driverSQLite.MustRegisterDeterministicScalarFunction("search_text", 1, func(_ *driverSQLite.FunctionContext, args []driver.Value) (driver.Value, error) {
 		text, _ := args[0].(string)
 		return strings.Map(func(r rune) rune {

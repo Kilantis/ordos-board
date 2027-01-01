@@ -10,21 +10,15 @@ import (
 	"time"
 )
 
-// The timeouts below bound one request's own reading and writing. They protect
-// the server from a connection that stops making progress; they are not a
-// policy about how long work may take, because the board does no long work.
 const (
 	readHeaderTimeout = 10 * time.Second
 	readTimeout       = 2 * time.Minute
 	writeTimeout      = 5 * time.Minute
 	idleTimeout       = 2 * time.Minute
-	// shutdownWait is how long a stopping server waits for the requests it is
-	// already serving. After it, they are cut off and the board still closes
-	// its database and its store cleanly.
+	// Force connections closed if requests outlast the shutdown deadline.
 	shutdownWait = 20 * time.Second
 )
 
-// serve opens a board and answers requests until it is asked to stop.
 func serveBoard(board *board, directory string) error {
 	log := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelInfo}))
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)

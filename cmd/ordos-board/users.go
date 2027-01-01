@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -145,7 +146,6 @@ func (r identityCommands) delete(ctx context.Context, c *remoteClient, out io.Wr
 	return c.call(ctx, http.MethodDelete, r.path+"/"+url.PathEscape(args[0]), nil, nil, nil)
 }
 
-// key implements `ordos-board service-account key ...`.
 func (r identityCommands) keyList(ctx context.Context, c *remoteClient, out io.Writer, args []string) error {
 	args, err := remoteArguments("ordos-board service-account key list", out, args)
 	if err != nil {
@@ -195,7 +195,7 @@ func (r identityCommands) keyDelete(ctx context.Context, c *remoteClient, out io
 	return c.call(ctx, http.MethodDelete, r.path+"/"+url.PathEscape(args[0])+"/keys/"+url.PathEscape(args[1]), nil, nil, nil)
 }
 
-// repeatedFlag collects a flag.Var'd string flag passed more than once.
+// repeatedFlag collects each occurrence of a string flag.
 type repeatedFlag struct {
 	values []string
 }
@@ -205,14 +205,6 @@ func (r *repeatedFlag) String() string {
 		return ""
 	}
 	return strings.Join(r.values, ",")
-}
-
-// orEmpty ensures empty collections encode as [] rather than null.
-func (r *repeatedFlag) orEmpty() []string {
-	if r.values == nil {
-		return []string{}
-	}
-	return r.values
 }
 
 func (r *repeatedFlag) Set(value string) error {
@@ -229,23 +221,22 @@ func (r identityCommands) keyGenerate(ctx context.Context, c *remoteClient, out 
 	if flags.NArg() != 2 || *output == "" {
 		return fmt.Errorf("usage: ordos-board service-account key generate ACCOUNT KEY --output FILE")
 	}
+	account, keyID := flags.Arg(0), flags.Arg(1)
+	credentials, public, err := access.GenerateServiceCredentials(account, keyID)
+	if err != nil {
+		return err
+	}
 	file, err := os.OpenFile(*output, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
 	if err != nil {
 		return err
 	}
-	defer file.Close()
-	var generated struct {
-		Credentials access.ServiceCredentials `json:"credentials"`
+	err = json.NewEncoder(file).Encode(credentials)
+	if err = errors.Join(err, file.Close()); err == nil {
+		err = c.call(ctx, http.MethodPost, r.path+"/"+url.PathEscape(account)+"/keys", nil,
+			map[string]string{"mode": "register", "id": keyID, "publicKey": public}, nil)
 	}
-	if err := c.call(ctx, http.MethodPost, r.path+"/"+url.PathEscape(flags.Arg(0))+"/keys", nil,
-		map[string]string{"mode": "generate", "id": flags.Arg(1)}, &generated); err != nil {
+	if err != nil {
 		os.Remove(*output)
-		return err
-	}
-	if err := json.NewEncoder(file).Encode(generated.Credentials); err != nil {
-		return err
-	}
-	if err := file.Close(); err != nil {
 		return err
 	}
 	_, err = fmt.Fprintln(out, "Credentials written to", *output)

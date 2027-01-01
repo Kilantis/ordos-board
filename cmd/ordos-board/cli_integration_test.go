@@ -4,6 +4,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -18,13 +19,8 @@ import (
 	"code.kilantis.com/ordos-board/internal/access"
 )
 
-// adminClient starts a real board and server, creates its administrator,
-// signs in, and returns an authenticated remoteClient pointed at it, so a
-// remote command can be called directly against a live server the same way
-// runRemote would call it. Signing in checks the request's Origin against the
-// board's own configured api-url, so the listener is bound first and api-url
-// is set from its real address, rather than the placeholder origin
-// working(t)'s config uses for tests that never sign in over HTTP.
+// adminClient signs in to a test board as its administrator. Bind the listener
+// first so api-url matches the Origin that the server checks at login.
 func adminClient(t *testing.T) (*remoteClient, *board) {
 	t.Helper()
 	directory := t.TempDir()
@@ -108,7 +104,7 @@ func TestGeneratedCredentialsAuthenticate(t *testing.T) {
 		t.Fatalf("the credentials file holds %+v", stored)
 	}
 
-	// The downloaded private key must actually authenticate: sign an
+	// The locally generated private key must actually authenticate: sign an
 	// assertion with it, addressed the same way `ordos-board login --credentials`
 	// addresses one, and exchange it for an access token.
 	assertion, err := stored.Assertion(b.settings.APIURL, time.Now())
@@ -170,5 +166,85 @@ func TestResetOwnPassword(t *testing.T) {
 	anonymous := &remoteClient{server: client.server, http: client.http}
 	if _, _, _, err := signIn(t.Context(), anonymous, "ana", "a different long password"); err != nil {
 		t.Fatalf("sign in with the new password: %v", err)
+	}
+}
+
+func TestRoleCreationDoesNotReplacePermissions(t *testing.T) {
+	c, b := adminClient(t)
+	create := roleSave(true)
+	if err := create(t.Context(), c, io.Discard, []string{"ops", "--permission", "runs.get"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := create(t.Context(), c, io.Discard, []string{"ops", "--permission", "runs.update"}); err == nil {
+		t.Error("duplicate creation replaced role")
+	}
+	if err := roleSave(false)(t.Context(), c, io.Discard, []string{"ops"}); err == nil {
+		t.Error("omitted permissions cleared role")
+	}
+	got, err := b.accounts.GetRole(t.Context(), "ops")
+	if err != nil || len(got.Permissions) != 1 || got.Permissions[0] != access.RunsGet {
+		t.Fatalf("role = %+v, %v", got, err)
+	}
+}
+
+func TestRoleEditRejectsStaleVersion(t *testing.T) {
+	c, b := adminClient(t)
+	const path = "/iam/roles/ops"
+	if err := roleSave(true)(t.Context(), c, io.Discard, []string{"ops", "--permission", "runs.get"}); err != nil {
+		t.Fatal(err)
+	}
+	var headers http.Header
+	if err := c.callHeaders(t.Context(), http.MethodGet, path, nil, nil, nil, nil, &headers); err != nil {
+		t.Fatal(err)
+	}
+	etag := headers.Get("ETag")
+	if etag == "" {
+		t.Fatal("missing ETag")
+	}
+	if err := roleSave(false)(t.Context(), c, io.Discard, []string{"ops", "--etag", etag, "--permission", "runs.update"}); err != nil {
+		t.Fatal(err)
+	}
+	condition := http.Header{"If-Match": {etag}}
+	if err := c.callHeaders(t.Context(), http.MethodPut, path, nil, map[string]any{"permissions": []string{}}, nil, condition, nil); err == nil {
+		t.Fatal("stale edit succeeded")
+	}
+	got, err := b.accounts.GetRole(t.Context(), "ops")
+	if err != nil || len(got.Permissions) != 1 || got.Permissions[0] != access.RunsUpdate {
+		t.Fatalf("role = %+v, %v", got, err)
+	}
+}
+
+func TestRoleChangesAcceptAVersion(t *testing.T) {
+	c, b := adminClient(t)
+	for _, permission := range []string{"runs.get", "runs.update"} {
+		if err := roleSave(permission == "runs.get")(t.Context(), c, io.Discard, []string{"ops", "--permission", permission}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := b.accounts.GetRole(t.Context(), "ops")
+	if err != nil || len(got.Permissions) != 1 || got.Permissions[0] != access.RunsUpdate {
+		t.Fatalf("role = %+v, %v", got, err)
+	}
+	if err := roleDelete(t.Context(), c, io.Discard, []string{"ops", "--etag", "0123"}); err == nil {
+		t.Fatal("a deletion at another version was accepted")
+	}
+	if err := roleDelete(t.Context(), c, io.Discard, []string{"ops"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.accounts.GetRole(t.Context(), "ops"); err == nil {
+		t.Fatal("the role is still there")
+	}
+}
+
+// A leftover credentials file would prevent a retry at the same path.
+func TestRefusedKeyLeavesNoFile(t *testing.T) {
+	client, _ := adminClient(t)
+	output := filepath.Join(t.TempDir(), "credentials.json")
+	sa := identityCommands{noun: "service-account", path: "/iam/serviceAccounts"}
+	if err := sa.keyGenerate(t.Context(), client, io.Discard, []string{"absent", "key-1", "--output", output}); err == nil {
+		t.Fatal("a key was registered on an absent account")
+	}
+	if _, err := os.Stat(output); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("the refused credentials remain: %v", err)
 	}
 }

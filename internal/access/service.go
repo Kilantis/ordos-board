@@ -86,9 +86,8 @@ func ParseServicePublicKey(encoded string) (ed25519.PublicKey, error) {
 	return key, nil
 }
 
-// ServiceAssertion is what a service account signs to obtain a token. Audience
-// addresses one server, ID makes the assertion single-use, and the short window
-// between IssuedAt and ExpiresAt bounds how long a captured one is worth having.
+// ServiceAssertion authorizes one token exchange at the named audience.
+// The server remembers the assertion ID until it expires to prevent reuse.
 type ServiceAssertion struct {
 	Subject   string `json:"sub"`
 	Audience  string `json:"aud"`

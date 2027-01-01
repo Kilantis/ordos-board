@@ -252,20 +252,21 @@ test("a role is assigned from the assignments page's drawer, not from the accoun
       { name: "Role assignments" },
     ),
   );
+  expect(await bindings("beatriz")).toEqual([]);
   fireEvent.click(
-    await screen.findByRole("button", { name: "Change the role for beatriz" }),
+    await screen.findByRole("button", { name: "Add role assignment" }),
   );
   const drawer = within(
-    await screen.findByRole("dialog", {
-      name: "Edit access",
-    }),
+    await screen.findByRole("dialog", { name: "Add role assignment" }),
   );
-  // beatriz starts with no role; grant Editor.
+  fireEvent.change(drawer.getByLabelText("New binding user login"), {
+    target: { value: "beatriz" },
+  });
   await drawer.findByRole("option", { name: "Editor" });
   fireEvent.change(drawer.getByRole("combobox", { name: "Add role" }), {
     target: { value: "editor" },
   });
-  fireEvent.click(drawer.getByRole("button", { name: "Save roles" }));
+  fireEvent.click(drawer.getByRole("button", { name: "Add role assignment" }));
   await screen.findByText(/beatriz now holds Editor/);
   expect(
     screen.queryByRole("dialog"),
@@ -1099,4 +1100,26 @@ test("losing the role list closes the assignment editor", async () => {
   allows("iam.bindings.list", "iam.bindings.update");
   await queryClient.invalidateQueries({ queryKey: ["session"] });
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+});
+
+test("user assignments cannot target service accounts or federations", async () => {
+  opened("/iam/assignments");
+  fireEvent.click(await screen.findByRole("button", {name: "Add role assignment"}));
+  const form = within(await screen.findByRole("dialog", {name: "Add role assignment"}));
+  await form.findByRole("option", {name: "Reader"});
+  fireEvent.change(form.getByRole("combobox", {name: "Add role"}), {target:{value:"reader"}});
+  for (const value of ["sa:agent", "fed:issuer:subject:alice"]) {
+    fireEvent.change(form.getByLabelText("New binding user login"), {target:{value}});
+    expect((form.getByRole("button", {name:"Add role assignment"}) as HTMLButtonElement).disabled).toBe(true);
+  }
+});
+
+test("an incomplete attribute is never silently removed on save", async () => {
+  await createFederation({
+    id: "incomplete", issuer: "https://issuer.example", audiences: [],
+    attributes: [{name:"team",value:"{{team}}"}], subject: {value:"{{sub}}"},
+  });
+  await editFederation("incomplete");
+  fireEvent.change(screen.getByLabelText("Attribute 1 value"), {target:{value:""}});
+  expect((screen.getByRole("button",{name:"Save federation"}) as HTMLButtonElement).disabled).toBe(true);
 });

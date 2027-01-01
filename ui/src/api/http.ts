@@ -162,7 +162,9 @@ export async function readVersioned<T>(
 ): Promise<{ value: T; etag: string }> {
   const response = await send(path, { method: "GET" });
   const value = await decodeResponse<T>(response);
-  return { value, etag: response.headers.get("ETag") ?? "" };
+  // A compressing proxy marks the ETag as weak; it still names this version.
+  const etag = response.headers.get("ETag") ?? "";
+  return { value, etag: etag.replace(/^W\//, "") };
 }
 
 /** Send a mutation and decode its response. */

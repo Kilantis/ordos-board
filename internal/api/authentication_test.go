@@ -54,7 +54,7 @@ func TestSessionCookieIsHostOnlyAndUnreadableToScripts(t *testing.T) {
 		if cookie.Name != "__Host-ordos-board-session" {
 			continue
 		}
-		if !cookie.HttpOnly || !cookie.Secure || cookie.SameSite != http.SameSiteStrictMode || cookie.Path != "/" {
+		if cookie.Domain != "" || !cookie.HttpOnly || !cookie.Secure || cookie.SameSite != http.SameSiteStrictMode || cookie.Path != "/" {
 			t.Errorf("the session cookie is %+v", cookie)
 		}
 		return
@@ -69,7 +69,7 @@ func TestChangesFromAnotherOriginAreRefused(t *testing.T) {
 
 	answered := ana.send(t, request{method: http.MethodPost, path: "/intents",
 		origin: "https://elsewhere.example.net",
-		body:   map[string]any{"id": "ORD-1", "title": "Something"}})
+		body:   map[string]any{"title": "Something"}})
 	mustStatus(t, answered, http.StatusForbidden, "writing from another origin")
 	if code := answered.failure(t).Code; code != api.Forbidden {
 		t.Errorf("the refusal is %s, want FORBIDDEN", code)
@@ -89,7 +89,7 @@ func TestChangesNeedTheSessionToken(t *testing.T) {
 	ana := board.account(t, "ana", access.RoleAdmin)
 
 	answered := ana.send(t, request{method: http.MethodPost, path: "/intents", noCSRF: true,
-		origin: origin, body: map[string]any{"id": "ORD-1", "title": "Something"}})
+		origin: origin, body: map[string]any{"title": "Something"}})
 	mustStatus(t, answered, http.StatusForbidden, "writing without the session token")
 	// Reading needs no token: a page reads before anybody submits anything.
 	mustStatus(t, ana.send(t, request{path: "/intents", noCSRF: true}), http.StatusOK, "reading without the token")
@@ -138,8 +138,6 @@ func TestRenewingReplacesTheCredential(t *testing.T) {
 	mustStatus(t, old.get(t, "/auth/me"), http.StatusForbidden, "reading with the replaced credential")
 }
 
-// Changing a password is how somebody responds to a credential they believe
-// somebody else has, so every session goes, including the one asking.
 func TestChangingYourPasswordEndsEverySession(t *testing.T) {
 	board := serve(t)
 	ana := board.account(t, "ana", access.RoleAdmin)
@@ -156,8 +154,6 @@ func TestChangingYourPasswordEndsEverySession(t *testing.T) {
 	mustStatus(t, elsewhere.get(t, "/auth/me"), http.StatusForbidden, "the other session")
 }
 
-// A service account signs an assertion addressed to this board and receives a
-// short token. One signature buys one token.
 func TestServiceAccountAuthenticatesWithAnAssertion(t *testing.T) {
 	board := serve(t)
 	ordos := board.program(t, "ordos", access.RoleIntegration)
@@ -249,8 +245,6 @@ func contains(body, value string) bool {
 	return value != "" && strings.Contains(body, value)
 }
 
-// A session says when it stops working, so the interface can renew it rather
-// than dropping somebody in the middle of writing.
 func TestASessionSaysWhenItExpires(t *testing.T) {
 	board := serve(t)
 	ana := board.account(t, "ana", access.RoleAdmin)
@@ -279,8 +273,6 @@ func TestASessionSaysWhenItExpires(t *testing.T) {
 	}
 }
 
-// A session says what the caller may do, so an interface can leave out what it
-// would only be refused. It is a convenience: the routes check anyway.
 func TestASessionSaysWhatTheCallerMayDo(t *testing.T) {
 	board := serve(t)
 	board.account(t, "ana", access.RoleAdmin)
@@ -302,7 +294,6 @@ func TestASessionSaysWhatTheCallerMayDo(t *testing.T) {
 	if permissions["intents.create"] || permissions["settings.update"] {
 		t.Errorf("a reader is told it may write: %v", body.Permissions)
 	}
-	// What it is told matches what it is refused.
 	mustStatus(t, reader.send(t, request{method: http.MethodPost, path: "/intents",
 		body: map[string]any{"title": "No"}}), http.StatusForbidden,
 		"a reader writing an intent")

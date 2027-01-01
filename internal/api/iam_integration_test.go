@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"code.kilantis.com/ordos-board/internal/access"
+	accessStore "code.kilantis.com/ordos-board/internal/access/store"
 )
 
 func TestRoleCatalog(t *testing.T) {
@@ -61,23 +62,27 @@ func TestRoleCatalog(t *testing.T) {
 func TestRolePermissionCeiling(t *testing.T) {
 	b := serve(t)
 	admin := b.account(t, "ana", access.RoleAdmin)
-	editor := b.account(t, "beatriz", access.RoleEditor)
+	if err := b.accounts.SaveRole(t.Context(), "role-manager", []access.Permission{access.IAMRolesUpdate}, b.now, accessStore.RoleCondition{AllowMissing: true}); err != nil {
+		t.Fatal(err)
+	}
+	manager := b.account(t, "beatriz", "role-manager")
 
-	// An editor cannot create a role granting a permission it does not hold.
-	refused := editor.send(t, request{method: http.MethodPut, path: "/iam/roles/super?allowMissing=true",
+	// The caller can update roles but cannot grant iam.users.delete.
+	refused := manager.send(t, request{method: http.MethodPut, path: "/iam/roles/super?allowMissing=true", headers: map[string]string{"If-None-Match": "*"},
 		body: map[string]any{"permissions": []string{"iam.users.delete"}}})
-	if refused.status != http.StatusForbidden {
-		t.Errorf("an editor created a role beyond its ceiling: %d %s", refused.status, refused.raw)
+	mustStatus(t, refused, http.StatusForbidden, "granting a permission the caller lacks")
+	if got := refused.failure(t).Args["permission"]; got != "iam.users.delete" {
+		t.Errorf("missing permission = %q, want iam.users.delete", got)
 	}
 
 	// A builtin name cannot be replaced.
-	builtin := admin.send(t, request{method: http.MethodPut, path: "/iam/roles/admin",
+	builtin := admin.send(t, request{method: http.MethodPut, path: "/iam/roles/admin", headers: map[string]string{"If-Match": `"v1"`},
 		body: map[string]any{"permissions": []string{"runs.get"}}})
 	if builtin.status != http.StatusForbidden {
 		t.Errorf("a builtin role was replaced: %d %s", builtin.status, builtin.raw)
 	}
 
-	// Without ?allowMissing=true, a missing role returns 404.
+	// Without allowMissing, a write cannot create a role.
 	notFound := admin.send(t, request{method: http.MethodPut, path: "/iam/roles/release-approver",
 		body: map[string]any{"permissions": []string{"runs.get"}}})
 	if notFound.status != http.StatusNotFound {
@@ -85,7 +90,7 @@ func TestRolePermissionCeiling(t *testing.T) {
 	}
 
 	// An administrator can create a custom role within its own ceiling.
-	created := admin.send(t, request{method: http.MethodPut, path: "/iam/roles/release-approver?allowMissing=true",
+	created := admin.send(t, request{method: http.MethodPut, path: "/iam/roles/release-approver?allowMissing=true", headers: map[string]string{"If-None-Match": "*"},
 		body: map[string]any{"permissions": []string{"runs.get", "runs.update"}}})
 	if created.status != http.StatusOK {
 		t.Fatalf("creating a custom role: %d %s", created.status, created.raw)
@@ -100,7 +105,7 @@ func TestRolePermissionCeiling(t *testing.T) {
 	if bound.status != http.StatusOK {
 		t.Fatalf("binding a custom role: %d %s", bound.status, bound.raw)
 	}
-	inUse := admin.send(t, request{method: http.MethodDelete, path: "/iam/roles/release-approver"})
+	inUse := admin.send(t, request{method: http.MethodDelete, path: "/iam/roles/release-approver", headers: map[string]string{"If-Match": created.header.Get("ETag")}})
 	if inUse.status != http.StatusConflict {
 		t.Errorf("deleting a referenced role: %d %s", inUse.status, inUse.raw)
 	}
@@ -109,6 +114,8 @@ func TestRolePermissionCeiling(t *testing.T) {
 	if cleared.status != http.StatusOK {
 		t.Fatalf("clearing the binding: %d %s", cleared.status, cleared.raw)
 	}
+	mustStatus(t, admin.send(t, request{method: http.MethodDelete, path: "/iam/roles/release-approver", headers: map[string]string{"If-Match": `"stale"`}}), http.StatusPreconditionFailed, "stale role deletion")
+	mustStatus(t, admin.send(t, request{method: http.MethodPut, path: "/iam/roles/release-approver", body: map[string]any{"permissions": []string{"runs.get"}}}), http.StatusOK, "replacement without a version")
 	deleted := admin.send(t, request{method: http.MethodDelete, path: "/iam/roles/release-approver"})
 	if deleted.status != http.StatusNoContent {
 		t.Errorf("deleting an unreferenced role: %d %s", deleted.status, deleted.raw)
@@ -118,7 +125,7 @@ func TestRolePermissionCeiling(t *testing.T) {
 func TestACustomRoleGrantsWhatItLists(t *testing.T) {
 	b := serve(t)
 	admin := b.account(t, "ana", access.RoleAdmin)
-	if answered := admin.send(t, request{method: http.MethodPut, path: "/iam/roles/release-approver?allowMissing=true",
+	if answered := admin.send(t, request{method: http.MethodPut, path: "/iam/roles/release-approver?allowMissing=true", headers: map[string]string{"If-None-Match": "*"},
 		body: map[string]any{"permissions": []string{"runs.list", "runs.get", "runs.update"}}}); answered.status != http.StatusOK {
 		t.Fatalf("creating the role: %d %s", answered.status, answered.raw)
 	}
@@ -133,7 +140,7 @@ func TestACustomRoleGrantsWhatItLists(t *testing.T) {
 
 	// Editing the role away takes effect on the very next request, not only
 	// after a fresh sign-in.
-	if answered := admin.send(t, request{method: http.MethodPut, path: "/iam/roles/release-approver",
+	if answered := admin.send(t, request{method: http.MethodPut, path: "/iam/roles/release-approver", headers: map[string]string{"If-Match": admin.get(t, "/iam/roles/release-approver").header.Get("ETag")},
 		body: map[string]any{"permissions": []string{}}}); answered.status != http.StatusOK {
 		t.Fatalf("emptying the role: %d %s", answered.status, answered.raw)
 	}
@@ -223,10 +230,8 @@ func TestIAMBindingCoversUserAndServiceAccountPrincipals(t *testing.T) {
 		} `json:"items"`
 	}
 	listed.into(t, &page)
-	for _, item := range page.Items {
-		if item.Principal[:3] != "sa:" {
-			t.Errorf("principal filter leaked %q", item.Principal)
-		}
+	if len(page.Items) != 1 || page.Items[0].Principal != "sa:svc" {
+		t.Errorf("service account bindings = %+v, want only sa:svc", page.Items)
 	}
 }
 
@@ -383,7 +388,7 @@ func TestFederationTrustChangeChecksExistingGrants(t *testing.T) {
 		headers: map[string]string{"If-None-Match": "*"}, body: map[string]any{"roles": []string{"admin"}}}); r.status != http.StatusOK {
 		t.Fatalf("create grant: %d %s", r.status, r.raw)
 	}
-	if err := b.accounts.SaveRole(t.Context(), "federation-manager", []access.Permission{access.FederationsUpdate}, b.now, true); err != nil {
+	if err := b.accounts.SaveRole(t.Context(), "federation-manager", []access.Permission{access.FederationsUpdate}, b.now, accessStore.RoleCondition{AllowMissing: true}); err != nil {
 		t.Fatal(err)
 	}
 	if err := b.accounts.CreateIdentity(t.Context(), access.Identity{ID: "manager", Kind: access.OfUser, Enabled: true, Roles: []access.Role{"federation-manager"}}, password, b.now); err != nil {
@@ -404,7 +409,7 @@ func TestUserSessionRoutesRejectServiceAccounts(t *testing.T) {
 	b := serve(t)
 	b.account(t, "admin", access.RoleAdmin)
 	program := b.program(t, "automation", access.RoleIntegration)
-	if err := b.accounts.SaveRole(t.Context(), "session-manager", []access.Permission{access.IAMUsersSessionsList, access.IAMUsersSessionsRevoke}, b.now, true); err != nil {
+	if err := b.accounts.SaveRole(t.Context(), "session-manager", []access.Permission{access.IAMUsersSessionsList, access.IAMUsersSessionsRevoke}, b.now, accessStore.RoleCondition{AllowMissing: true}); err != nil {
 		t.Fatal(err)
 	}
 	manager := b.account(t, "manager", "session-manager")
@@ -419,4 +424,39 @@ func TestUserSessionRoutesRejectServiceAccounts(t *testing.T) {
 	mustStatus(t, program.get(t, "/auth/me"), http.StatusOK, "service token remains valid")
 	own := manager.get(t, "/iam/users/manager/sessions")
 	mustStatus(t, own, http.StatusOK, "user sessions remain accessible")
+}
+
+func TestFederationEditKeepsDisabledIssuer(t *testing.T) {
+	b := serve(t)
+	admin := b.account(t, "admin", access.RoleAdmin)
+	body := map[string]any{"id": "external", "issuer": "https://trusted.example", "audiences": []string{"board"}, "subject": map[string]string{"value": "{{sub}}"}, "enabled": false}
+	mustStatus(t, admin.send(t, request{method: http.MethodPost, path: "/federations", body: body}), http.StatusCreated, "create disabled issuer")
+	delete(body, "enabled")
+	body["name"] = "Renamed"
+	edit := func() answer {
+		return admin.send(t, request{method: http.MethodPut, path: "/federations/external", headers: map[string]string{"If-Match": federationETag(t, admin, "external")}, body: body})
+	}
+	mustStatus(t, edit(), http.StatusOK, "rename")
+	current, err := b.accounts.GetFederation(t.Context(), "external")
+	if err != nil || current.Enabled || current.Name != "Renamed" {
+		t.Errorf("after rename: %+v %v", current, err)
+	}
+	for field, value := range map[string]any{"id": "other", "issuer": "https://", "discoveryURL": "https://user@example.com", "audiences": []string{"board", " "}} {
+		old := body[field]
+		body[field] = value
+		mustStatus(t, edit(), http.StatusBadRequest, field)
+		if old == nil {
+			delete(body, field)
+		} else {
+			body[field] = old
+		}
+	}
+}
+
+func TestListKeysRequiresServiceAccount(t *testing.T) {
+	b := serve(t)
+	admin := b.account(t, "admin", access.RoleAdmin)
+	for _, id := range []string{"admin", "missing"} {
+		mustStatus(t, admin.get(t, "/iam/serviceAccounts/"+id+"/keys"), http.StatusNotFound, "require service account parent")
+	}
 }
