@@ -4,8 +4,7 @@ import (
 	"slices"
 )
 
-// CheckRoleName validates a role name's shape. It does not check whether the
-// role exists: that needs storage, for a custom role.
+// CheckRoleName checks the format of a role name without looking it up.
 func CheckRoleName(name string) error {
 	return CheckIdentityID(name)
 }
@@ -121,11 +120,8 @@ func (r Role) CanManageIdentities() bool {
 	return r.Holds(IAMUsersUpdate) && r.Holds(IAMUsersDelete)
 }
 
-// Grants returns the union of permissions any of the given builtin roles
-// holds, in catalog order. A role this function does not recognize (a custom
-// role, read from storage) contributes nothing here: resolving a custom
-// role's permissions needs the store that holds it, so callers union this
-// result with that separately. See store.ResolvePermissions.
+// Grants returns the combined permissions of the built-in roles in catalog order.
+// The store resolves custom roles separately.
 func Grants(roles []Role) []Permission {
 	result := make([]Permission, 0, len(permissions))
 	for _, permission := range permissions {

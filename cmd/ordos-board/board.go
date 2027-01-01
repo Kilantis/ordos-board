@@ -27,9 +27,7 @@ import (
 	"code.kilantis.com/ordos-board/internal/tlscerts"
 )
 
-// A board is everything the server holds open: the database, the object store
-// and the repositories built on them. Its Close releases what it opened, in the
-// order that leaves nothing holding a lock.
+// board owns the database, object store and repositories for one installation.
 type board struct {
 	settings settings.Settings
 	database *db.Database
@@ -152,7 +150,6 @@ func (b *board) Close() error {
 	return errors.Join(closing...)
 }
 
-// server builds the HTTP server this board serves.
 func (b *board) server(directory string, log *slog.Logger) (*api.Server, error) {
 	guard, err := access.NewGuard(b.settings.APIURL)
 	if err != nil {
@@ -190,8 +187,6 @@ func (b *board) server(directory string, log *slog.Logger) (*api.Server, error) 
 	return api.New(options)
 }
 
-// healthWait bounds a health check. A component that has not answered by then
-// is not answering as far as a monitor is concerned.
 const healthWait = 3 * time.Second
 
 // apiURLHostname returns the host a generated certificate must cover: the one

@@ -119,9 +119,7 @@ export function Intents({ search }: { search: BoardSearch }) {
             key: state.key,
             label: state.name,
           }))}
-          visibleColumns={stages
-            .filter((state) => !hiddenColumns.includes(state.key))
-            .map((state) => state.key)}
+          visibleColumns={columns.map((state) => state.key)}
           onVisibleColumnsChange={(visible) =>
             selectColumns(
               stages

@@ -10,7 +10,6 @@ import {
   saveSettings,
   type Settings as SettingsData,
 } from "../api/configuration";
-import "./settings.css";
 import "./settings-editor.css";
 
 export function Settings() {

@@ -48,7 +48,7 @@ type deliveriesOutput struct {
 func (s *Server) mountDeliveries(group huma.API) {
 	mount(group, access.WebhooksDeliveriesList, huma.Operation{
 		OperationID: "list-webhook-deliveries", Method: http.MethodGet, Path: "/webhooks/deliveries",
-		Summary: "List webhook delivery attempts, across every webhook",
+		Summary: "List deliveries across all webhooks",
 	}, func(ctx context.Context, in *deliveriesInput) (*deliveriesOutput, error) {
 		after, err := decodeCursor(in.Cursor, "webhook-deliveries")
 		if err != nil {

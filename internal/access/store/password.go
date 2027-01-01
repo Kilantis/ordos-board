@@ -112,9 +112,7 @@ func (s *Store) RecoverAdministrator(ctx context.Context, id, password string, n
 	})
 }
 
-// HasAdministrator reports whether any enabled account can administer
-// identities. Installation uses it to decide whether a first administrator is
-// still needed.
+// HasAdministrator reports whether any enabled user can administer identities.
 func (s *Store) HasAdministrator(ctx context.Context) (bool, error) {
 	var found bool
 	err := s.database.Read(ctx, func(tx *sql.Tx) error {

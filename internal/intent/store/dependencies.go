@@ -35,10 +35,8 @@ func (s *Store) AddDependency(ctx context.Context, id, dependsOn string, now tim
 		if err := requireOpen(ctx, tx, id); err != nil {
 			return err
 		}
-		for _, one := range []string{id, dependsOn} {
-			if _, err := get(ctx, tx, one); err != nil {
-				return err
-			}
+		if _, err := get(ctx, tx, dependsOn); err != nil {
+			return err
 		}
 		closes, err := reaches(ctx, tx, dependsOn, id)
 		if err != nil {
@@ -214,7 +212,7 @@ func readRelatedIntents(ctx context.Context, tx *sql.Tx, related, id string) ([]
 	defer rows.Close()
 	found := []intent.Intent{}
 	for rows.Next() {
-		one, _, err := scan(rows)
+		one, err := scan(rows)
 		if err != nil {
 			return nil, err
 		}

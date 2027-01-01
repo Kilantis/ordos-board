@@ -183,7 +183,7 @@ export function Assignments() {
               one.roles.length ? (
                 <ul className="ds-role-list">
                   {one.roles.map((role) => (
-                    <li key={role}>{rolesLabel([role])}</li>
+                    <li key={role}>{roleLabel(role)}</li>
                   ))}
                 </ul>
               ) : (
@@ -255,6 +255,7 @@ export function Assignments() {
 
       {mayCreate && adding && (
         <AddBinding
+          issuers={mayReadFederations ? federationList.data ?? [] : undefined}
           error={error}
           busy={busy}
           onClose={() => setAdding(false)}
@@ -309,8 +310,9 @@ function AssignRole({
   const frame = useRef<HTMLDialogElement>(null);
   const [original] = useState(binding.roles);
   const [roles, setRoles] = useState<BoardRole[]>(original);
-  const dirty =
-    JSON.stringify([...roles].sort()) !== JSON.stringify([...original].sort());
+  const added = roles.filter((role) => !original.includes(role));
+  const removed = original.filter((role) => !roles.includes(role));
+  const dirty = added.length > 0 || removed.length > 0;
   return (
     <Drawer
       frame={frame}
@@ -323,10 +325,7 @@ function AssignRole({
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          save(
-            roles.filter((role) => !original.includes(role)),
-            original.filter((role) => !roles.includes(role)),
-          );
+          save(added, removed);
         }}
       >
         <fieldset disabled={busy}>
@@ -361,6 +360,7 @@ function AssignRole({
 }
 
 function AddBinding({
+  issuers,
   busy,
   error,
   onClose,
@@ -369,16 +369,10 @@ function AddBinding({
   busy: boolean;
   error: string;
   onClose: () => void;
+  issuers?: Federation[];
   add: (principal: string, roles: BoardRole[]) => void;
 }) {
   const frame = useRef<HTMLDialogElement>(null);
-  const can = useAllowed();
-  const mayReadFederations = can("list-federations") === true;
-  const federationList = useQuery({
-    enabled: mayReadFederations,
-    queryKey: ["federations"],
-    queryFn: () => federations(),
-  });
   const [kind, setKind] = useState<Binding["kind"]>("user");
   const [id, setId] = useState("");
   const [federationID, setFederationID] = useState("");
@@ -386,8 +380,8 @@ function AddBinding({
   // Claim values are matched exactly, including whitespace.
   const [value, setValue] = useState("");
   const [roles, setRoles] = useState<BoardRole[]>([]);
-  const chosen = (federationList.data ?? []).find(
-    (one: Federation) => one.id === federationID,
+  const chosen = issuers?.find(
+    (one) => one.id === federationID,
   );
   const reserved = /^(sa|fed):/.test(id.trim());
   const principal =
@@ -430,7 +424,7 @@ function AddBinding({
             >
               <option value="user">User</option>
               <option value="service">Service account</option>
-              {mayReadFederations && <option value="federation">Federation</option>}
+              {issuers && <option value="federation">Federation</option>}
             </select>
           </label>
           {kind === "federation" ? (
@@ -447,7 +441,7 @@ function AddBinding({
                   }}
                 >
                   <option value="">Choose a federation</option>
-                  {(federationList.data ?? []).map((one: Federation) => (
+                  {issuers?.map((one) => (
                     <option key={one.id} value={one.id}>
                       {one.name || one.id}
                     </option>

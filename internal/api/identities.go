@@ -171,7 +171,7 @@ func (s *Server) mountIdentities(group huma.API) {
 			Description: "Roles are assigned separately, through /iam/bindings.",
 		}, func(ctx context.Context, in *createAccountInput) (*accountOutput, error) {
 			identity := access.Identity{
-				ID: in.Account, Kind: resource.kind,
+				ID: in.Account, Kind: resource.kind, Roles: []access.Role{},
 				Name: in.Body.Name, Enabled: in.Body.Enabled == nil || *in.Body.Enabled,
 			}
 			if err := s.options.Accounts.CreateIdentity(ctx, identity, in.Body.Password, s.options.Now()); err != nil {

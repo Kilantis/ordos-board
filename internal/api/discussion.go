@@ -89,7 +89,7 @@ func (s *Server) mountDiscussion(group huma.API) {
 		if _, err := s.options.Intents.Get(ctx, in.Intent); err != nil {
 			return nil, s.apiError(ctx, "read the intent", err)
 		}
-		return s.conversation(ctx, discussion.Thread{About: discussion.OfIntent, ID: in.Intent}, in.Intent, in.Search, in.Direction, in.Cursor, in.Limit)
+		return s.conversation(ctx, discussion.Thread{About: discussion.OfIntent, ID: in.Intent}, in.Search, in.Direction, in.Cursor, in.Limit)
 	})
 
 	mount(group, access.TopicsCommentsList, huma.Operation{
@@ -99,7 +99,7 @@ func (s *Server) mountDiscussion(group huma.API) {
 		if _, err := s.options.Discussion.Topic(ctx, in.Topic); err != nil {
 			return nil, s.apiError(ctx, "read the topic", err)
 		}
-		return s.conversation(ctx, discussion.Thread{About: discussion.OfTopic, ID: in.Topic}, "", in.Search, in.Direction, in.Cursor, in.Limit)
+		return s.conversation(ctx, discussion.Thread{About: discussion.OfTopic, ID: in.Topic}, in.Search, in.Direction, in.Cursor, in.Limit)
 	})
 
 	for _, parent := range []struct {
@@ -115,8 +115,7 @@ func (s *Server) mountDiscussion(group huma.API) {
 			Summary: "Edit comment text", MaxBodyBytes: 64 * 1024,
 		}, func(ctx context.Context, in *editCommentInput) (*commentOutput, error) {
 			caller, _ := CallerOf(ctx)
-			_, err := s.commentForParent(ctx, in.Comment, in.Parent, parent.thread)
-			if err != nil {
+			if err := s.checkCommentParent(ctx, in.Comment, in.Parent, parent.thread); err != nil {
 				return nil, err
 			}
 			edited, err := s.options.Discussion.Edit(ctx, in.Comment, in.Body.Text, s.options.Now())
@@ -130,7 +129,7 @@ func (s *Server) mountDiscussion(group huma.API) {
 			OperationID: "delete-" + parent.name + "-comment", Method: http.MethodDelete, Path: parent.path,
 			Summary: "Delete a comment", DefaultStatus: http.StatusNoContent,
 		}, func(ctx context.Context, in *commentInput) (*struct{}, error) {
-			if _, err := s.commentForParent(ctx, in.Comment, in.Parent, parent.thread); err != nil {
+			if err := s.checkCommentParent(ctx, in.Comment, in.Parent, parent.thread); err != nil {
 				return nil, err
 			}
 			return nil, s.apiError(ctx, "delete the comment", s.options.Discussion.Delete(ctx, in.Comment))
@@ -158,22 +157,22 @@ func (s *Server) mountDiscussion(group huma.API) {
 	s.mountTopics(group)
 }
 
-// commentForParent reads a comment and verifies its parent conversation.
-func (s *Server) commentForParent(ctx context.Context, id, parent string,
-	resolveThread func(context.Context, *Server, string) (discussion.Thread, error)) (discussion.Comment, error) {
+// checkCommentParent reads a comment and verifies its parent conversation.
+func (s *Server) checkCommentParent(ctx context.Context, id, parent string,
+	resolveThread func(context.Context, *Server, string) (discussion.Thread, error)) error {
 	thread, err := resolveThread(ctx, s, parent)
 	if err != nil {
-		return discussion.Comment{}, err
+		return err
 	}
 	comment, err := s.options.Discussion.Comment(ctx, id)
 	if err != nil {
-		return discussion.Comment{}, s.apiError(ctx, "read the comment", err)
+		return s.apiError(ctx, "read the comment", err)
 	}
 	if comment.Thread != thread {
-		return discussion.Comment{}, NewErrorf(NotFound,
+		return NewErrorf(NotFound,
 			"the comment %s does not belong to %s", truncateDiagnostic(id), truncateDiagnostic(parent))
 	}
-	return comment, nil
+	return nil
 }
 
 // threadOfIntent is the conversation about one piece of work.
@@ -194,7 +193,7 @@ func threadOfTopic(ctx context.Context, s *Server, id string) (discussion.Thread
 
 // conversation returns a page of comments and the caller's unread count.
 // Intent comment counts use notification read markers.
-func (s *Server) conversation(ctx context.Context, thread discussion.Thread, intentID, search, direction, encoded string, limit int) (*conversationOutput, error) {
+func (s *Server) conversation(ctx context.Context, thread discussion.Thread, search, direction, encoded string, limit int) (*conversationOutput, error) {
 	caller, _ := CallerOf(ctx)
 	query := viewQuery("comments", string(thread.About), thread.ID, search, direction)
 	position, err := decodeCursor(encoded, query)
@@ -213,12 +212,12 @@ func (s *Server) conversation(ctx context.Context, thread discussion.Thread, int
 		answer.Body.Items = append(answer.Body.Items, commentBody(comment, caller.ID))
 	}
 	answer.Body.Next = encodeCursor(query, next)
-	if intentID != "" {
-		unread, err := s.options.Notifications.UnreadCounts(ctx, caller.ID, []string{intentID}, []string{calls.OnIntentComment})
+	if thread.About == discussion.OfIntent {
+		unread, err := s.options.Notifications.UnreadCounts(ctx, caller.ID, []string{thread.ID}, []string{calls.OnIntentComment})
 		if err != nil {
 			return nil, s.apiError(ctx, "count the unread comments", err)
 		}
-		answer.Body.Unread = unread[intentID]
+		answer.Body.Unread = unread[thread.ID]
 	} else {
 		unread, err := s.options.Discussion.Unread(ctx, caller.ID, thread.About, []string{thread.ID})
 		if err != nil {

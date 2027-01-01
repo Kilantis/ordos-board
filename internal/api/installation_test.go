@@ -344,8 +344,11 @@ func TestAccountAndKeyIDsRemainAddressable(t *testing.T) {
 	// needed percent-encoding to stay one URL path segment.
 	for _, id := range []string{"team/service", `team\service`} {
 		for _, path := range []string{"/iam/users", "/iam/serviceAccounts"} {
-			answer := admin.send(t, request{method: http.MethodPost, path: path + "/" + url.PathEscape(id),
-				body: map[string]any{"password": "a valid long password"}})
+			body := map[string]any{}
+			if path == "/iam/users" {
+				body["password"] = "a valid long password"
+			}
+			answer := admin.send(t, request{method: http.MethodPost, path: path + "/" + url.PathEscape(id), body: body})
 			mustStatus(t, answer, http.StatusBadRequest, "refusing a path-like account id")
 		}
 	}

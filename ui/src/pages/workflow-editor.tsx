@@ -16,7 +16,6 @@ import { PageFrame } from "../parts/page-frame";
 import { PageActions } from "../shell/page-actions";
 import { PresentationSwitch } from "../parts/presentation-switch";
 import { useAllowed } from "../shell/permissions";
-import "./settings.css";
 import "./settings-editor.css";
 
 interface Split {

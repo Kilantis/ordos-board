@@ -32,7 +32,8 @@ export type * from "./models";
 /** API adapters. Screen models live in models.ts; HTTP response types stay here. */
 import { ApiFailure, setCSRFToken, read, write } from "./http";
 
-function sessionOf(body: SessionBody): Session {
+function applySession(body: SessionBody): Session {
+  setCSRFToken(body.csrf);
   return {
     account: body.account.id,
     name: body.account.name,
@@ -148,7 +149,6 @@ interface CommentBody {
   mine: boolean;
 }
 
-/** What the board answers about a session. */
 interface SessionBody {
   account: {
     id: string;
@@ -160,8 +160,6 @@ interface SessionBody {
   csrf: string;
   permissions: string[];
 }
-
-/* Turning the board's shapes into the ones the screens draw. */
 
 function processDefinitionOf(body: ProcessBody): ProcessDefinition {
   const states = body.states.map((one): ProcessState => ({
@@ -244,8 +242,7 @@ function stepsOf(run: RunBody | undefined): RunStep[] {
 export function session(): Promise<ApiResult<Session>> {
   return result(async () => {
     const answered = await read<SessionBody>("/auth/me");
-    setCSRFToken(answered.csrf);
-    return sessionOf(answered);
+    return applySession(answered);
   });
 }
 
@@ -253,12 +250,11 @@ export function session(): Promise<ApiResult<Session>> {
 export function renewSession(): Promise<ApiResult<Session>> {
   return result(async () => {
     const answered = await write<SessionBody>("POST", "/auth/renew");
-    setCSRFToken(answered.csrf);
-    return sessionOf(answered);
+    return applySession(answered);
   });
 }
 
-/** Read the configured process, which every screen draws states from. */
+/** Read the process states shared by all screens. */
 export function processDefinition(): Promise<ApiResult<ProcessDefinition>> {
   return result(async () =>
     processDefinitionOf(await read<ProcessBody>("/process")),
@@ -404,7 +400,7 @@ export function intent(
 /** Post a comment to the intent thread, tagging it with the filed proof
  * when it was written from the Proof tab. */
 export function comment(
-  named: string,
+  intentID: string,
   text: string,
   files: Attachment[],
   proof?: string,
@@ -413,14 +409,13 @@ export function comment(
     const attached = files
       .map((file) => file.id)
       .filter((id): id is string => Boolean(id));
-    await write("POST", `/intents/${encodeURIComponent(named)}/comments`, {
+    await write("POST", `/intents/${encodeURIComponent(intentID)}/comments`, {
       body: { text, files: attached, proof },
     });
   });
 }
 
-/** Update an intent document without changing its state or priority. The etag
- * of the edited version refuses the write if the document changed since. */
+/** Update document fields. Supply the original ETag to detect concurrent edits. */
 export function writeIntent(
   id: string,
   { etag, ...written }: { title: string; want: string } & Partial<
@@ -442,8 +437,7 @@ export function writeIntent(
   );
 }
 
-/** Close an intent without changing its workflow state. Closed intents
- * reject document, dependency and run edits until reopened. */
+/** Close an intent in its current state. Run reports remain available. */
 export function closeIntent(id: string): Promise<ApiResult<void>> {
   return result(
     async () => {
@@ -617,7 +611,8 @@ export async function uploadFile(file: File): Promise<Attachment> {
     {
       raw: file,
       headers: {
-        "X-File-Name": file.name,
+        // Fetch expects header values as byte strings. The board reads UTF-8.
+        "X-File-Name": String.fromCharCode(...new TextEncoder().encode(file.name)),
         "Content-Type": file.type || "application/octet-stream",
       },
     },
@@ -633,8 +628,7 @@ export async function signIn(
     const answered = await write<SessionBody>("POST", "/auth/login", {
       body: { account: credentials.account, password: credentials.password },
     });
-    setCSRFToken(answered.csrf);
-    return sessionOf(answered);
+    return applySession(answered);
   });
 }
 

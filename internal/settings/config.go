@@ -175,8 +175,7 @@ func emptyDocument(document *yaml.Node) bool {
 	return len(content) == 0 || len(content) == 1 && content[0].Kind == yaml.ScalarNode && content[0].Tag == "!!null"
 }
 
-// fields reads a mapping's known fields and refuses the ones nobody declared:
-// a setting that is quietly ignored is a setting somebody thinks is applied.
+// fields rejects unknown and repeated settings so configuration errors are visible at startup.
 func (r *yamlReader) fields(node *yaml.Node, where, want string, known ...string) map[string]*yaml.Node {
 	found := map[string]*yaml.Node{}
 	if blank(node) {
@@ -326,9 +325,7 @@ func (r *yamlReader) flag(node *yaml.Node, where string) bool {
 	return value
 }
 
-// apiURL reads the one public origin. It is an origin and nothing else: a path,
-// a query or a credential in it would make two things that must match — the
-// browser's Origin and an assertion's audience — stop matching.
+// apiURL normalizes the public origin used for browser Origin checks and service assertions.
 func (r *yamlReader) apiURL(node *yaml.Node) string {
 	before := len(r.faults)
 	address := r.required(node, "api-url", "an http or https origin, such as https://ordos-board.example.net")
@@ -357,7 +354,7 @@ func blank(node *yaml.Node) bool {
 	return node == nil || node.Tag == "!!null"
 }
 
-// describe says what arrived, for a fault.
+// describe formats the YAML value for a validation error.
 func describe(node *yaml.Node) string {
 	switch node.Kind {
 	case yaml.MappingNode:

@@ -7,15 +7,12 @@ import { PageActions } from "../shell/page-actions";
 import { useAllowed } from "../shell/permissions";
 import { createIntent } from "../api/api";
 import { errorMessage } from "../api/errors";
+
 export function AddIntentAction({ children, onOpen }: { children?: ReactNode; onOpen?: () => void }) {
   const can = useAllowed();
   const mayCreate = can("create-intent") === true;
-  const cache = useQueryClient();
   const [open, setOpen] = useState(false);
-  const [title, setTitle] = useState("");
-  const [want, setWant] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+
   return (
     <>
       <PageActions>
@@ -26,66 +23,34 @@ export function AddIntentAction({ children, onOpen }: { children?: ReactNode; on
         )}
         {children}
       </PageActions>
-      {mayCreate && open && (
-        <AddIntent
-          {...{
-            busy,
-            title,
-            want,
-            error,
-            setTitle,
-            setWant,
-          }}
-          onClose={() => {
-            setOpen(false);
-            setTitle("");
-            setWant("");
-            setError("");
-          }}
-          add={() =>
-            void (async () => {
-              if (busy) return;
-              setBusy(true);
-              setError("");
-              const result = await createIntent(title, want);
-              setBusy(false);
-              if (!result.ok) {
-                setError(errorMessage(result.error));
-                return;
-              }
-              setOpen(false);
-              setTitle("");
-              setWant("");
-              await cache.invalidateQueries();
-            })()
-          }
-        />
-      )}
+      {mayCreate && open && <AddIntent onClose={() => setOpen(false)} />}
     </>
   );
 }
 
-function AddIntent({
-  busy,
-  title,
-  want,
-  error,
-  setTitle,
-  setWant,
-  onClose,
-  add,
-}: {
-  busy: boolean;
-  title: string;
-  want: string;
-  error: string;
-  setTitle: (value: string) => void;
-  setWant: (value: string) => void;
-  onClose: () => void;
-  add: () => void;
-}) {
+function AddIntent({ onClose }: { onClose: () => void }) {
+  const cache = useQueryClient();
+  const [title, setTitle] = useState("");
+  const [want, setWant] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
   const frame = useRef<HTMLDialogElement>(null);
   const dirty = title !== "" || want !== "";
+
+  async function add() {
+    if (busy || !title.trim()) return;
+    setBusy(true);
+    setError("");
+    const result = await createIntent(title, want);
+    if (!result.ok) {
+      setBusy(false);
+      setError(errorMessage(result.error));
+      return;
+    }
+    onClose();
+    await cache.invalidateQueries();
+  }
+
   return (
     <Drawer
       frame={frame}
@@ -97,7 +62,7 @@ function AddIntent({
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          if (!busy && title.trim()) add();
+          void add();
         }}
       >
         <fieldset disabled={busy}>
@@ -110,9 +75,8 @@ function AddIntent({
             />
           </label>
           <label>
-            What somebody wants
+            Desired outcome
             <input
-              aria-label="What somebody wants"
               value={want}
               onChange={(e) => setWant(e.target.value)}
             />

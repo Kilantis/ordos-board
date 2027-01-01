@@ -81,11 +81,6 @@ test("runs displays server-filtered results", async () => {
 
 test("execution detail identifies the intent and links back to executions", async () => {
   start();
-  // Keep this execution independent of the fixture dependency graph.
-  respondOnce("GET", "/intents/ORD-42/dependencies", 200, {
-    after: [],
-    before: [],
-  });
   opened("/runs/ORD-42");
   await screen.findByRole("heading", { level: 1, name: "The docker runner" });
   expect(

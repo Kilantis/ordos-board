@@ -40,19 +40,15 @@ type Caller struct {
 	Name string `json:"name,omitempty"`
 	// Session identifies the credential in use, so it can be renewed or revoked.
 	Session string `json:"session,omitempty"`
-	// Expires is when that credential stops working. The interface renews
-	// before then rather than dropping somebody in the middle of writing.
+	// Expires tells the interface when to renew the session.
 	Expires time.Time `json:"expires,omitzero"`
 	// Kind separates a person from a program, which the tracker shows beside a
 	// comment. Webhook consumers decide which authors to process. A federated
 	// caller is treated as a program.
 	Kind Kind `json:"kind"`
-	// Roles is what the account holds, builtin and/or custom by name. For a
-	// federated caller these are the union of every matched grant's roles.
+	// Roles includes all matching grants for a federated caller.
 	Roles []Role `json:"roles"`
-	// Permissions is this caller's resolved permission set: the union of what
-	// its roles grant, builtin and custom, resolved fresh on this request. It
-	// is what Guard.Check and CheckCeiling actually decide against.
+	// Permissions combines all role grants for this request.
 	Permissions []Permission `json:"permissions,omitempty"`
 	// AuthMethod is how the caller authenticated.
 	AuthMethod AuthMethod `json:"proof"`
@@ -125,15 +121,12 @@ func (g *Guard) Check(who Caller, want Permission) error {
 	if !who.AuthMethod.Valid() {
 		return fmt.Errorf("unsupported authentication method %q", truncateDiagnostic(string(who.AuthMethod)))
 	}
-	// A bearer credential presented deliberately (a service account's token or
-	// a verified federated token) needs no origin check; only a browser
-	// session, attached by the browser itself, does.
 	if who.AuthMethod != ByAccessToken && who.AuthMethod != ByFederation && want.Changes() {
 		if err := g.CheckOrigin(who.Origin); err != nil {
 			return fmt.Errorf("permission %s requires origin %s: %w", want, g.served, err)
 		}
 	}
-	if slices.Contains(who.Permissions, want) {
+	if who.Holds(want) {
 		return nil
 	}
 	return &PermissionError{Want: want, Roles: who.Roles}

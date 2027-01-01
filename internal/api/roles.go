@@ -10,7 +10,7 @@ import (
 	"code.kilantis.com/ordos-board/internal/access/store"
 )
 
-// A RoleBody is one role, builtin or custom, as the catalog presents it.
+// A RoleBody is one role, built-in or custom, as the catalog presents it.
 type RoleBody struct {
 	ETag        string              `json:"etag"`
 	Name        access.Role         `json:"name"`
@@ -26,7 +26,7 @@ func roleBody(info store.RoleInfo) RoleBody {
 	return RoleBody{ETag: info.ETag(), Name: info.Name, Builtin: info.Builtin, Permissions: permissions}
 }
 
-// A RoleSummary names one role, builtin or custom, without its permissions.
+// A RoleSummary names one role, built-in or custom, without its permissions.
 type RoleSummary struct {
 	Name    access.Role `json:"name"`
 	Builtin bool        `json:"builtin"`
@@ -63,13 +63,12 @@ type roleOutput struct {
 type rolesOutput struct{ Body []RoleSummary }
 type permissionsOutput struct{ Body []PermissionBody }
 
-// mountRoles registers role management. Listing roles and reading one role's
-// permissions each require their permission; any authenticated caller can read
-// the permission catalog.
+// Listing roles and reading a role's permissions require separate permissions.
+// Any authenticated caller can read the permission catalog.
 func (s *Server) mountRoles(group huma.API) {
 	mount(group, access.IAMRolesList, huma.Operation{
 		OperationID: "list-roles", Method: http.MethodGet, Path: "/iam/roles",
-		Summary: "List builtin and custom roles", Description: "Names each role without its permissions; read one role for them.",
+		Summary: "List built-in and custom roles", Description: "Returns each role’s name and built-in status. Read a role individually to see its permissions.",
 	}, func(ctx context.Context, _ *struct{}) (*rolesOutput, error) {
 		found, err := s.options.Accounts.ListRoles(ctx)
 		if err != nil {
@@ -96,7 +95,7 @@ func (s *Server) mountRoles(group huma.API) {
 	mount(group, access.IAMRolesUpdate, huma.Operation{
 		OperationID: "save-role", Method: http.MethodPut, Path: "/iam/roles/{name}",
 		Summary: "Replace a custom role", MaxBodyBytes: 8192,
-		Description: "Returns 404 for a missing role unless allowMissing=true, and 403 for a builtin role. The caller must have every permission being granted.",
+		Description: "Returns 404 for a missing role unless allowMissing=true, and 403 for a built-in role. Callers can grant only permissions they hold. Full administrators can also grant permission to edit and delete comments.",
 	}, func(ctx context.Context, in *saveRoleInput) (*roleOutput, error) {
 		caller, _ := CallerOf(ctx)
 		name := access.Role(in.Name)
@@ -117,7 +116,7 @@ func (s *Server) mountRoles(group huma.API) {
 	mount(group, access.IAMRolesDelete, huma.Operation{
 		OperationID: "delete-role", Method: http.MethodDelete, Path: "/iam/roles/{name}",
 		Summary: "Delete a custom role", DefaultStatus: http.StatusNoContent,
-		Description: "403 if the name is builtin. 409 if an identity or an IAM binding still references it.",
+		Description: "Returns 403 for a built-in role and 409 for a role that is still assigned.",
 	}, func(ctx context.Context, in *deleteRoleInput) (*struct{}, error) {
 		return nil, s.apiError(ctx, "delete the role", s.options.Accounts.DeleteRole(ctx, access.Role(in.Name), in.IfMatch))
 	})

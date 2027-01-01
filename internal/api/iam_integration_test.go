@@ -62,13 +62,17 @@ func TestRoleCatalog(t *testing.T) {
 func TestRolePermissionCeiling(t *testing.T) {
 	b := serve(t)
 	admin := b.account(t, "ana", access.RoleAdmin)
-	editor := b.account(t, "beatriz", access.RoleEditor)
+	if err := b.accounts.SaveRole(t.Context(), "role-manager", []access.Permission{access.IAMRolesUpdate}, b.now, accessStore.RoleCondition{AllowMissing: true}); err != nil {
+		t.Fatal(err)
+	}
+	manager := b.account(t, "beatriz", "role-manager")
 
-	// An editor cannot create a role granting a permission it does not hold.
-	refused := editor.send(t, request{method: http.MethodPut, path: "/iam/roles/super?allowMissing=true", headers: map[string]string{"If-None-Match": "*"},
+	// The caller can update roles but cannot grant iam.users.delete.
+	refused := manager.send(t, request{method: http.MethodPut, path: "/iam/roles/super?allowMissing=true", headers: map[string]string{"If-None-Match": "*"},
 		body: map[string]any{"permissions": []string{"iam.users.delete"}}})
-	if refused.status != http.StatusForbidden {
-		t.Errorf("an editor created a role beyond its ceiling: %d %s", refused.status, refused.raw)
+	mustStatus(t, refused, http.StatusForbidden, "granting a permission the caller lacks")
+	if got := refused.failure(t).Args["permission"]; got != "iam.users.delete" {
+		t.Errorf("missing permission = %q, want iam.users.delete", got)
 	}
 
 	// A builtin name cannot be replaced.
@@ -226,10 +230,8 @@ func TestIAMBindingCoversUserAndServiceAccountPrincipals(t *testing.T) {
 		} `json:"items"`
 	}
 	listed.into(t, &page)
-	for _, item := range page.Items {
-		if item.Principal[:3] != "sa:" {
-			t.Errorf("principal filter leaked %q", item.Principal)
-		}
+	if len(page.Items) != 1 || page.Items[0].Principal != "sa:svc" {
+		t.Errorf("service account bindings = %+v, want only sa:svc", page.Items)
 	}
 }
 

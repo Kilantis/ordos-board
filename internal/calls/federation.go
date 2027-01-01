@@ -15,7 +15,7 @@ import (
 const federationLifetime = 5 * time.Minute
 
 // ErrIssuer reports an invalid HTTPS issuer origin.
-var ErrIssuer = errors.New("federation calls need the board's public origin to be an https origin")
+var ErrIssuer = errors.New("federation calls require an HTTPS origin for the board")
 
 // federationClaims identifies the sender and configured call.
 type federationClaims struct {
@@ -31,8 +31,8 @@ type federationClaims struct {
 
 // federationToken signs one call's token with the board's outgoing key.
 func federationToken(credentials access.ServiceCredentials, issuer string, call Call, now time.Time) (string, error) {
-	if err := checkIssuer(issuer); err != nil {
-		return "", err
+	if !httpsOrigin(issuer) {
+		return "", ErrIssuer
 	}
 	if credentials.Account == "" {
 		return "", ErrNoCredentials
@@ -54,15 +54,6 @@ func federationToken(credentials access.ServiceCredentials, issuer string, call 
 		ExpiresAt: now.Add(federationLifetime).Unix(),
 		ID:        base64.RawURLEncoding.EncodeToString(unique),
 	})
-}
-
-// checkIssuer requires the origin a verifier can reach the board's discovery
-// document and keys on.
-func checkIssuer(issuer string) error {
-	if !httpsOrigin(issuer) {
-		return ErrIssuer
-	}
-	return nil
 }
 
 // httpsOrigin reports whether an address is an https origin: a scheme, a host,

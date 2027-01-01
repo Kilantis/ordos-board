@@ -146,7 +146,6 @@ func (r identityCommands) delete(ctx context.Context, c *remoteClient, out io.Wr
 	return c.call(ctx, http.MethodDelete, r.path+"/"+url.PathEscape(args[0]), nil, nil, nil)
 }
 
-// key implements `ordos-board service-account key ...`.
 func (r identityCommands) keyList(ctx context.Context, c *remoteClient, out io.Writer, args []string) error {
 	args, err := remoteArguments("ordos-board service-account key list", out, args)
 	if err != nil {
@@ -196,7 +195,7 @@ func (r identityCommands) keyDelete(ctx context.Context, c *remoteClient, out io
 	return c.call(ctx, http.MethodDelete, r.path+"/"+url.PathEscape(args[0])+"/keys/"+url.PathEscape(args[1]), nil, nil, nil)
 }
 
-// repeatedFlag collects a flag.Var'd string flag passed more than once.
+// repeatedFlag collects each occurrence of a string flag.
 type repeatedFlag struct {
 	values []string
 }
@@ -206,14 +205,6 @@ func (r *repeatedFlag) String() string {
 		return ""
 	}
 	return strings.Join(r.values, ",")
-}
-
-// orEmpty ensures empty collections encode as [] rather than null.
-func (r *repeatedFlag) orEmpty() []string {
-	if r.values == nil {
-		return []string{}
-	}
-	return r.values
 }
 
 func (r *repeatedFlag) Set(value string) error {

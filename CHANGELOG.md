@@ -17,8 +17,8 @@ No version has been released yet.
   (`POST .../notifications:markRead`, `POST /topics/{topic}/comments:markRead`).
 - Intents, roles and webhooks have an `etag`. `PUT` and `PATCH` of an intent,
   and `PUT` and `DELETE` of a role or a webhook, accept it in `If-Match` and
-  return 412 when the data changed since. Without it, the change applies to the
-  data as it is.
+  return 412 if the resource has changed since you read it. Omitting the
+  header skips the version check.
 
 ### Changed
 

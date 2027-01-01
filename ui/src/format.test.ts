@@ -7,9 +7,7 @@ import {
   formatRelativeTime,
 } from "./format";
 
-// A column of durations is read down, so each is written in the one unit that
-// makes the column about the order rather than about the durations.
-test("a duration is written the way a person says it", () => {
+test("durations use at most two units and pad the second unit", () => {
   expect(formatDuration(48), "under a minute").toBe("48s");
   expect(
     formatDuration(700),
@@ -19,9 +17,7 @@ test("a duration is written the way a person says it", () => {
   expect(formatDuration(4 * 86400 + 3600), "beyond that").toBe("4d 01h");
 });
 
-// The lists write how long ago in one unit; the roadmap, read a line at a time,
-// writes it in words.
-test("how long ago is written one way in a column and another in a line", () => {
+test("relative times use abbreviations in columns and full words in dates", () => {
   const at = (seconds: number) =>
     new Date(Date.now() - seconds * 1000).toISOString();
   expect(formatRelativeTime(at(48))).toBe("48s ago");
@@ -33,23 +29,21 @@ test("how long ago is written one way in a column and another in a line", () => 
   expect(formatRelativeDate(at(3 * 86400))).toBe("3 days ago");
 });
 
-// A wait a person is asked to end says both how long it has been and when it
-// started, because the two answer different questions.
-test("a moment names the day where it was not today", () => {
+test("local times include the day for earlier dates", () => {
   const today = new Date();
   today.setHours(18, 12, 0, 0);
   expect(formatTime(today.toISOString()), "today").toBe("18:12");
-  const before = new Date(today.getTime() - 86400000);
+  const before = new Date(today);
+  before.setDate(today.getDate() - 1);
   expect(formatTime(before.toISOString()), "yesterday").toBe("yesterday 18:12");
-  const older = new Date(today.getTime() - 5 * 86400000);
+  const older = new Date(today);
+  older.setDate(today.getDate() - 5);
   expect(formatTime(older.toISOString()), "older than that").toMatch(
     /^\d+ \w{3} · 18:12$/,
   );
 });
 
-// What a person is reading is whether the file is the one they meant to attach,
-// not its exact size.
-test("a file's size is written at the precision a person reads it at", () => {
+test("attachment sizes use rounded bytes and kilobytes or one decimal place for megabytes", () => {
   expect(formatBytes(900)).toBe("900 b");
   expect(formatBytes(4096)).toBe("4 kb");
   expect(formatBytes(188416)).toBe("184 kb");

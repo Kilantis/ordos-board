@@ -17,14 +17,14 @@ import (
 // a merged /roles listing stays a single small page.
 const maxCustomRoles = 500
 
-// A RoleInfo is one role, builtin or custom, as the catalog presents it.
+// A RoleInfo is one role, built-in or custom, as the catalog presents it.
 type RoleInfo struct {
 	Name        access.Role
 	Builtin     bool
 	Permissions []access.Permission
 }
 
-// GetRole returns one role's detail, builtin or custom.
+// GetRole returns one role's detail, built-in or custom.
 func (s *Store) GetRole(ctx context.Context, name access.Role) (RoleInfo, error) {
 	if name.Valid() {
 		return RoleInfo{Name: name, Builtin: true, Permissions: name.Permissions()}, nil
@@ -49,7 +49,7 @@ func (s *Store) GetRole(ctx context.Context, name access.Role) (RoleInfo, error)
 	return info, err
 }
 
-// ListRoles returns every builtin role, then every custom role in name order.
+// ListRoles returns every built-in role, then every custom role in name order.
 func (s *Store) ListRoles(ctx context.Context) ([]RoleInfo, error) {
 	result := make([]RoleInfo, 0, len(access.Roles())+maxCustomRoles)
 	for _, role := range access.Roles() {
@@ -90,7 +90,7 @@ type RoleCondition struct {
 }
 
 // SaveRole checks the version in the same transaction that changes permissions.
-// The caller checks that the actor holds every permission being granted.
+// The caller enforces the grant limits with access.CheckCeiling.
 func (s *Store) SaveRole(ctx context.Context, name access.Role, permissions []access.Permission, now time.Time, condition RoleCondition) error {
 	if err := access.CheckRoleName(string(name)); err != nil {
 		return err
@@ -170,7 +170,7 @@ func (s *Store) SaveRole(ctx context.Context, name access.Role, permissions []ac
 	})
 }
 
-// DeleteRole removes a custom role. It refuses to delete a builtin role, and
+// DeleteRole removes a custom role. It refuses to delete a built-in role, and
 // refuses (access.ErrRoleInUse) a custom role still referenced by an
 // identity's roles or a federation grant's roles.
 func (s *Store) DeleteRole(ctx context.Context, name access.Role, expected string) error {

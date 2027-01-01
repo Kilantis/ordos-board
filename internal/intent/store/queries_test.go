@@ -14,7 +14,8 @@ import (
 
 func TestListingPagesInPriorityOrder(t *testing.T) {
 	s := open(t)
-	for _, id := range []string{"ORD-1", "ORD-2", "ORD-3", "ORD-4", "ORD-5"} {
+	want := []string{"ORD-1", "ORD-2", "ORD-3", "ORD-4", "ORD-5"}
+	for _, id := range want {
 		create(t, s, written(id, "Intent "+id))
 	}
 	seen := []string{}
@@ -31,7 +32,7 @@ func TestListingPagesInPriorityOrder(t *testing.T) {
 			break
 		}
 	}
-	if len(seen) != 5 || seen[0] != "ORD-1" || seen[4] != "ORD-5" {
+	if !slices.Equal(seen, want) {
 		t.Errorf("paging returned %v, want every intent once in order", seen)
 	}
 }
@@ -314,8 +315,7 @@ func TestRunsAreWhatOrdosReported(t *testing.T) {
 	if _, err := s.CreateRun(t.Context(), reported, time.Now()); !errors.Is(err, store.ErrRunExists) {
 		t.Errorf("recording the same run twice: got %v, want a conflict", err)
 	}
-	// ordos reports progress as its work advances: the board keeps what ordos last
-	// said rather than a history of what it said before.
+	// A later report replaces the previous progress for the same run.
 	reported.Progress = &intent.Progress{Step: "review", StepIndex: 5, StepCount: 5, Summary: "closed by !142"}
 	if _, err := s.UpdateRun(t.Context(), reported, time.Now()); err != nil {
 		t.Fatalf("updating the run: %v", err)
@@ -324,7 +324,7 @@ func TestRunsAreWhatOrdosReported(t *testing.T) {
 	if err != nil {
 		t.Fatalf("reading the latest runs: %v", err)
 	}
-	if latest["ORD-42"].Progress.Summary != "closed by !142" {
+	if progress := latest["ORD-42"].Progress; progress == nil || progress.Summary != "closed by !142" {
 		t.Errorf("the latest run reports %+v", latest["ORD-42"].Progress)
 	}
 }

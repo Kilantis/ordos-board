@@ -4,9 +4,7 @@ import { comments, type Attachment } from "./api";
 
 export interface TopicMessage {
   id: string;
-
   who: string;
-
   mine: boolean;
   automated: boolean;
   body: string;
@@ -107,13 +105,13 @@ export async function topic(id: string, withComments = true): Promise<Topic> {
 
 /** Rename, archive or reopen a brainstorm. */
 export async function updateTopic(
-  named: string,
+  topicID: string,
   change: { title?: string; archived?: boolean },
 ): Promise<void> {
-  const current = await read<TopicBody>(`/topics/${encodeURIComponent(named)}`);
+  const current = await read<TopicBody>(`/topics/${encodeURIComponent(topicID)}`);
   const title = change.title ?? current.title;
   if (!title.trim()) throw new Error("Give the topic a title.");
-  await write("PUT", `/topics/${encodeURIComponent(named)}`, {
+  await write("PUT", `/topics/${encodeURIComponent(topicID)}`, {
     body: {
       title: title.trim(),
       archived: change.archived ?? current.archived,
@@ -122,7 +120,7 @@ export async function updateTopic(
 }
 
 export async function replyToTopic(
-  named: string,
+  topicID: string,
   body: string,
   files?: Attachment[],
 ): Promise<void> {
@@ -130,7 +128,7 @@ export async function replyToTopic(
   const attached = (files ?? [])
     .map((file) => file.id)
     .filter((id): id is string => Boolean(id));
-  await write("POST", `/topics/${encodeURIComponent(named)}/comments`, {
+  await write("POST", `/topics/${encodeURIComponent(topicID)}/comments`, {
     body: { text: body.trim(), files: attached },
   });
 }
@@ -144,8 +142,8 @@ export async function startBrainstorm(body: string): Promise<{ id: string }> {
 }
 
 /** Delete a brainstorm and the conversation it held. */
-export async function deleteBrainstorm(named: string): Promise<void> {
-  await write("DELETE", `/topics/${encodeURIComponent(named)}`);
+export async function deleteBrainstorm(topicID: string): Promise<void> {
+  await write("DELETE", `/topics/${encodeURIComponent(topicID)}`);
 }
 
 /** Find the roadmap discussion by ID, creating it if absent. */

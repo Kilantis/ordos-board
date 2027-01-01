@@ -27,11 +27,7 @@ export function Explore({
   named?: string;
 }): ReactElement {
   if (named) return <ExecutionPage named={named} />;
-  return <Browse key={page} view={page} />;
-}
-
-function Browse({ view }: { view: ExplorePage }): ReactElement {
-  return view === "activity" ? <ActivityBrowse /> : <RunsBrowse />;
+  return page === "activity" ? <ActivityBrowse /> : <RunsBrowse />;
 }
 
 function ExecutionPage({ named }: { named: string }) {
@@ -68,7 +64,7 @@ function ActivityBrowse(): ReactElement {
         <Note error>{errorMessage(answer.data.error)}</Note>
       )}
       <p className="muted">
-        Notification feed · {items.length} entries on this page
+        Notification feed · {items.length} {items.length === 1 ? "entry" : "entries"} on this page
       </p>
       <div className="timeline">
         {items.map((item) => (
@@ -261,7 +257,7 @@ function Execution({ one }: { one: Intent }): ReactElement {
                         ? "This step completed in the recorded execution."
                         : "This is the latest step reported by the board."}
                   </p>
-                  {step.jobs !== undefined && <p>{step.jobs} jobs</p>}
+                  {step.jobs !== undefined && <p>{step.jobs} {step.jobs === 1 ? "job" : "jobs"}</p>}
                 </div>
               </details>
             ))}

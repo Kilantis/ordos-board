@@ -24,7 +24,7 @@ func loginCommand(ctx context.Context, out io.Writer, args []string) error {
 	flags := flag.NewFlagSet("ordos-board login", flag.ContinueOnError)
 	account := flags.String("account", "", "the account to sign in as (a person's login)")
 	password := flags.String("password", "", "the account's password; prompted for if omitted")
-	credentialsPath := flags.String("credentials", "", "a service account credentials file (from `ordos-board service-account key add`), instead of a person's password")
+	credentialsPath := flags.String("credentials", "", "service account credentials `FILE` written by ordos-board service-account key generate")
 	flags.Usage = func() {
 		fmt.Fprint(flags.Output(), "Usage: ordos-board login <url> [--account ID] [--password PASS] [--credentials FILE]\n\n"+
 			"Signs in to an ordos-board server and stores the credential for later remote commands.\n\n")
@@ -35,7 +35,7 @@ func loginCommand(ctx context.Context, out io.Writer, args []string) error {
 	}
 	if flags.NArg() != 1 {
 		flags.Usage()
-		return fmt.Errorf("exactly one server url is required")
+		return fmt.Errorf("exactly one server URL is required")
 	}
 	server := strings.TrimSuffix(flags.Arg(0), "/")
 	if err := checkServerOrigin(server); err != nil {
@@ -78,9 +78,11 @@ func loginCommand(ctx context.Context, out io.Writer, args []string) error {
 		return err
 	}
 
+	// Share the reader so reading a piped account does not discard the password.
+	input := bufio.NewReader(os.Stdin)
 	if *account == "" {
 		fmt.Fprint(out, "Account: ")
-		line, err := readLine()
+		line, err := readLine(input)
 		if err != nil {
 			return err
 		}
@@ -88,7 +90,7 @@ func loginCommand(ctx context.Context, out io.Writer, args []string) error {
 	}
 	if *password == "" {
 		fmt.Fprint(out, "Password: ")
-		read, err := readPassword()
+		read, err := readPassword(input)
 		if err != nil {
 			return err
 		}
@@ -181,23 +183,19 @@ func logoutCommand(ctx context.Context, out io.Writer, args []string) error {
 	return err
 }
 
-// readLine and readPassword isolate terminal interaction so login stays
-// testable without a real terminal.
-var readLine = func() (string, error) {
-	var line string
-	_, err := fmt.Scanln(&line)
-	return line, err
+func readLine(input *bufio.Reader) (string, error) {
+	line, err := input.ReadString('\n')
+	if err == io.EOF && len(line) > 0 {
+		err = nil
+	}
+	// Strip the line ending, preserving spaces that belong to the password.
+	line = strings.TrimSuffix(line, "\n")
+	return strings.TrimSuffix(line, "\r"), err
 }
 
-var readPassword = func() (string, error) {
+func readPassword(input *bufio.Reader) (string, error) {
 	if !term.IsTerminal(int(os.Stdin.Fd())) {
-		line, err := bufio.NewReader(os.Stdin).ReadString('\n')
-		if err == io.EOF && len(line) > 0 {
-			err = nil
-		}
-		// Strip the line ending, preserving spaces that belong to the password.
-		line = strings.TrimSuffix(line, "\n")
-		return strings.TrimSuffix(line, "\r"), err
+		return readLine(input)
 	}
 	read, err := term.ReadPassword(int(os.Stdin.Fd()))
 	return string(read), err

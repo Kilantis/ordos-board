@@ -148,8 +148,7 @@ func (s *Server) uploadFile(ctx context.Context, in *uploadFileInput) (*objectOu
 	return &objectOutput{Body: file}, nil
 }
 
-// downloadFile serves a file's bytes. It is served as an attachment with the
-// type it was uploaded with, and never as something the browser should run.
+// downloadFile defaults to an attachment and allows inline previews for supported media.
 func (s *Server) downloadFile(ctx context.Context, in *objectInput) (*huma.StreamResponse, error) {
 	file, content, err := s.options.Discussion.OpenFile(ctx, in.Object)
 	if err != nil {

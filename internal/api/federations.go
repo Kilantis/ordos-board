@@ -71,7 +71,7 @@ type federationIDInput struct {
 }
 
 type listFederationsInput struct {
-	Name  string `query:"name" maxLength:"200" doc:"Literal case-insensitive match on ID or display name"`
+	Name  string `query:"name" maxLength:"200" doc:"Case-insensitive substring of the ID or display name"`
 	After string `query:"after"`
 	Limit int    `query:"limit" default:"50" minimum:"1" maximum:"200"`
 }
@@ -151,7 +151,7 @@ func (s *Server) mountFederations(group huma.API) {
 	mount(group, access.FederationsUpdate, huma.Operation{
 		OperationID: "update-federation", Method: http.MethodPut, Path: "/federations/{id}",
 		Summary: "Replace a federation's configuration", MaxBodyBytes: 1 << 16,
-		Description: "Omit enabled to keep the current activation state. Requires If-Match with the ETag from GET: 428 without it, 412 if the federation changed since. 409, naming the offending grants, if the new attributes would orphan an attribute an existing grant requires. Any change invalidates the cached discovery/JWKS for this federation.",
+		Description: "Omit enabled to keep the current activation state. Send the ETag from GET in If-Match. The server returns 428 for a missing ETag, 412 for a stale one and 409 if a grant still uses an attribute being removed. Changes invalidate the cached discovery document and JWKS.",
 	}, func(ctx context.Context, in *updateFederationInput) (*federationOutput, error) {
 		caller, _ := CallerOf(ctx)
 		if in.Body.ID != in.ID {

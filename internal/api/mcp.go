@@ -42,6 +42,10 @@ func (s *Server) mountMCP() error {
 			if op == nil {
 				continue
 			}
+			// Streaming uploads and downloads bypass Huma’s JSON body schemas.
+			if op.OperationID == "create-object" || op.OperationID == "get-object" {
+				continue
+			}
 			if op.RequestBody != nil && op.RequestBody.Content["application/json"] == nil && op.OperationID != "file-proof" {
 				continue
 			}

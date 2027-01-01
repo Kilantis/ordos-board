@@ -252,20 +252,21 @@ test("a role is assigned from the assignments page's drawer, not from the accoun
       { name: "Role assignments" },
     ),
   );
+  expect(await bindings("beatriz")).toEqual([]);
   fireEvent.click(
-    await screen.findByRole("button", { name: "Change the role for beatriz" }),
+    await screen.findByRole("button", { name: "Add role assignment" }),
   );
   const drawer = within(
-    await screen.findByRole("dialog", {
-      name: "Edit access",
-    }),
+    await screen.findByRole("dialog", { name: "Add role assignment" }),
   );
-  // beatriz starts with no role; grant Editor.
+  fireEvent.change(drawer.getByLabelText("New binding user login"), {
+    target: { value: "beatriz" },
+  });
   await drawer.findByRole("option", { name: "Editor" });
   fireEvent.change(drawer.getByRole("combobox", { name: "Add role" }), {
     target: { value: "editor" },
   });
-  fireEvent.click(drawer.getByRole("button", { name: "Save roles" }));
+  fireEvent.click(drawer.getByRole("button", { name: "Add role assignment" }));
   await screen.findByText(/beatriz now holds Editor/);
   expect(
     screen.queryByRole("dialog"),

@@ -59,7 +59,7 @@ func bindingSet(allowMissing bool) verbFunc {
 		if flags.NArg() != 1 || len(roles.values) == 0 {
 			return fmt.Errorf("usage: ordos-board iam-binding create|update <principal> --role R (repeatable)")
 		}
-		body := map[string]any{"roles": roles.orEmpty()}
+		body := map[string]any{"roles": roles.values}
 		var query url.Values
 		if allowMissing {
 			query = url.Values{"allowMissing": {"true"}}

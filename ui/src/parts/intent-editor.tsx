@@ -21,7 +21,7 @@ export function IntentEditor({
   save: (value: IntentDraft) => void;
   cancel: () => void;
 }) {
-  const [draft, setDraft] = useState<IntentDraft>(() => ({
+  const [original] = useState<IntentDraft>(() => ({
     title: initial.title,
     want: initial.want,
     short: initial.short,
@@ -30,19 +30,12 @@ export function IntentEditor({
     facts: initial.facts,
     document: initial.document,
   }));
+  const [draft, setDraft] = useState(original);
   const [dataText, setDataText] = useState<Record<number, string>>({});
   const [error, setError] = useState("");
   const dirty =
-    JSON.stringify(draft) !==
-      JSON.stringify({
-        title: initial.title,
-        want: initial.want,
-        short: initial.short,
-        writtenBy: initial.writtenBy,
-        points: initial.points,
-        facts: initial.facts,
-        document: initial.document,
-      }) || Object.keys(dataText).length > 0;
+    JSON.stringify(draft) !== JSON.stringify(original) ||
+    Object.keys(dataText).length > 0;
   useBlocker({
     shouldBlockFn: () =>
       busy || (dirty && !window.confirm("Discard changes to this intent?")),
@@ -100,7 +93,7 @@ export function IntentEditor({
         {(
           [
             ["title", "Title"],
-            ["want", "What somebody wants"],
+            ["want", "Desired outcome"],
             ["short", "Summary"],
             ["writtenBy", "Written by"],
           ] as const

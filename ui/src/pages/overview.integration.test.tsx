@@ -3,7 +3,7 @@ import { screen, within } from "@testing-library/react";
 import { opened } from "../testing/render";
 import { allows, start, stop } from "../testing/server";
 
-test("overview lists what is waiting on the reader as a flat list", async () => {
+test("unread notifications link to their intents", async () => {
   opened("/");
 
   expect(
@@ -32,10 +32,9 @@ test("overview lists recent intents alongside unread activity", async () => {
     await screen.findByText("Recently updated intents"),
     "the heading",
   ).toBeDefined();
-  expect(screen.getByText("View all"), "what the group means").toBeDefined();
+  expect(screen.getByRole("link", { name: "View all" })).toBeDefined();
   expect(
     screen.getAllByText("The hooks face").length,
-    "an intent nobody is holding",
   ).toBeGreaterThan(0);
 });
 

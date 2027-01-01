@@ -21,7 +21,6 @@ import { callYaml, parseCallYaml } from "../api/calls";
 import { PageFrame } from "../parts/page-frame";
 import { PageActions } from "../shell/page-actions";
 import { PresentationSwitch } from "../parts/presentation-switch";
-import "./settings.css";
 import "./settings-editor.css";
 import "./webhook-editor.css";
 

@@ -74,7 +74,7 @@ export function OneIntent({
   const writing = editing !== undefined;
   const intentData = answer.data?.ok ? answer.data.value : editing;
   const closed = intentData?.closed ?? false;
-  /** rewrite saves what the intent says. Its state and place do not change. */
+  /** Save the document without changing workflow state or roadmap position. */
   async function rewrite(draft: IntentDraft) {
     if (busy || !editing || closed || !mayWrite) return;
     setBusy(true);
@@ -402,18 +402,17 @@ function Dependencies({
 }) {
   const cache = useQueryClient();
   const can = useAllowed();
-  const mayLink = can("patch-intent") === true;
-  const mayUnlink = can("patch-intent") === true;
+  const mayChange = can("patch-intent") === true && !closed;
   const [after, setAfter] = useState("");
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  async function change(doing: () => Promise<ApiResult<void>>) {
+  async function change(mutate: () => Promise<ApiResult<void>>) {
     if (busy) return;
     setBusy(true);
     setError("");
-    const done = await doing();
+    const done = await mutate();
     setBusy(false);
     if (!done.ok) {
       setError(errorMessage(done.error));
@@ -439,7 +438,7 @@ function Dependencies({
                   >
                     {one.intent} · {one.title}
                   </Link>
-                  {mayUnlink && !closed && (
+                  {mayChange && (
                     <button
                       className="text-link"
                       aria-label={`Stop depending on ${one.intent}`}
@@ -456,12 +455,12 @@ function Dependencies({
                 </span>
               ))
             : "—"}
-          {mayLink && !closed && !adding && (
+          {mayChange && !adding && (
             <Button variant="quiet" onClick={() => setAdding(true)}>
               Add dependency
             </Button>
           )}
-          {mayLink && !closed && adding && (
+          {mayChange && adding && (
             <form
               className="dependency-form"
               onSubmit={(event) => {

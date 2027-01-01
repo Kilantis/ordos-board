@@ -32,10 +32,6 @@ import (
 	"code.kilantis.com/ordos-board/internal/storage"
 )
 
-// The board is served over HTTP against a real database and a real object
-// store: what these tests are about is the contract a caller meets, including
-// the constraints only a database establishes.
-
 const origin = "https://ordos-board.example.net"
 
 const password = "a long enough password"
@@ -205,7 +201,6 @@ type caller struct {
 	token   string
 }
 
-// A request is what a test sends.
 type request struct {
 	method  string
 	path    string
@@ -217,7 +212,6 @@ type request struct {
 	noCSRF bool
 }
 
-// An answer is what came back.
 type answer struct {
 	status  int
 	raw     string
@@ -247,7 +241,6 @@ func (c *caller) send(t *testing.T, ask request) answer {
 	return c.board.request(t, c, ask)
 }
 
-// get is the common case of reading something.
 func (c *caller) get(t *testing.T, path string) answer {
 	t.Helper()
 	return c.send(t, request{method: http.MethodGet, path: path})

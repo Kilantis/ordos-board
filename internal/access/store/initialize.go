@@ -30,8 +30,8 @@ func (s *Store) InitializeAdministrator(ctx context.Context, id, password string
 			if err := access.CheckIdentityID(id); err != nil {
 				return err
 			}
-			if len(password) < 12 || len(password) > 72 {
-				return fmt.Errorf("initial-password must contain 12 to 72 bytes")
+			if len(password) < access.MinPasswordBytes || len(password) > access.MaxPasswordBytes {
+				return fmt.Errorf("initial-password must contain %d to %d bytes", access.MinPasswordBytes, access.MaxPasswordBytes)
 			}
 			hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
 			if err != nil {

@@ -71,8 +71,6 @@ func TestServiceAccountExchangesAnAssertionForAToken(t *testing.T) {
 	}
 }
 
-// One signature buys one token: an assertion captured on the wire must be
-// worthless once the server has admitted it.
 func TestAssertionCannotBeReplayed(t *testing.T) {
 	s := open(t)
 	private := serviceAccount(t, s, "ordos", "2026-key")
@@ -316,7 +314,7 @@ func TestRecoveringAnAdministrator(t *testing.T) {
 	if _, err := s.Login(t.Context(), "ana", "a replacement password", time.Now()); err != nil {
 		t.Errorf("signing in after recovery: %v", err)
 	}
-	// A demoted or disabled account is restored, not only re-passworded.
+	// Recovery must also re-enable the account and restore its admin role.
 	administrator(t, s, "beatriz")
 	demoted := access.Identity{ID: "ana", Kind: access.OfUser, Roles: []access.Role{access.RoleReader}, Enabled: false}
 	if err := s.UpdateIdentity(t.Context(), demoted, "", time.Now()); err != nil {

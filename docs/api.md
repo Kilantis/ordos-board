@@ -70,10 +70,11 @@ lists the catalog.
 
 ## Writes
 
-Account and service-key identifiers are single URL path segments. They cannot
-contain `/`, backslashes, control characters or surrounding whitespace, and
-cannot equal `.` or `..`. UTF-8 names are supported, up to 200 bytes for
-accounts and 120 bytes for keys. URL-encode identifiers when building paths.
+Account IDs, service key IDs and role names must fit in one URL path segment.
+They cannot contain `/`, backslashes, control characters or surrounding
+whitespace, equal `.` or `..`, or start with `sa:` or `fed:`. The limits are
+200 UTF-8 bytes for account IDs and role names and 120 bytes for key IDs.
+URL-encode identifiers when building paths.
 
 GET does not mark notifications as read. Use a `:markRead` action.
 `:close` and `:open` set an intent's `closed` flag without changing its workflow
@@ -100,10 +101,10 @@ cycles are rejected, and changes emit `intent.dependencies.changed`.
 `GET /intents/{intent}/dependencies` returns both outgoing dependencies and
 intents that depend on this one.
 
-To avoid overwriting an edit you have not seen, send the `etag` of the intent
-you read in the `If-Match` of the PUT or PATCH. When the document changed since,
-the request returns 412 and changes nothing. The `etag` covers the document
-fields, not the state, the priority or the dependencies. The header is optional.
+To protect against concurrent edits, copy the intent's `etag` into the optional
+`If-Match` header on PUT or PATCH. If the document has changed since you read it,
+the server returns 412 and leaves the intent unchanged. The `etag` covers only
+the document fields. Changes to state, priority or dependencies leave it intact.
 
 `PUT /intents/{intent}/proof` replaces the intent's current proof. The document's
 `id` must match the intent in the path. Send JSON up to 4 MiB; convert ordos YAML
@@ -116,8 +117,10 @@ identifying the current proof filing. These comments share the intent's
 conversation and comment permissions. Topic comments do not accept a
 `proof` field.
 
-Upload attachments with a raw body and `X-File-Name`, bounded by `uploadLimit` in runtime settings (8 MiB initially), then include
-the returned file IDs in the comment. Downloads require authentication and use
+Send each attachment as the raw request body with its filename in
+`X-File-Name` (up to 255 UTF-8 bytes). The runtime setting `uploadLimit`
+defaults to 8 MiB. Include the returned file IDs in the comment.
+Downloads require authentication and use
 `Content-Disposition: attachment` by default. `?preview=true` permits inline
 PNG, JPEG, GIF, WebP, MP4 and WebM for proof playback; other types stay attachments.
 
@@ -147,7 +150,7 @@ Failures use an HTTP status and a structured body:
 | `NOT_FOUND` | 404 |
 | `METHOD_NOT_ALLOWED` | 405 |
 | `CONFLICT` | 409 |
-| `PRECONDITION_FAILED` | 412; the intent document, role, binding, federation or webhook changed since the version sent |
+| `PRECONDITION_FAILED` | 412 when a version check fails or a create-only request targets an existing resource |
 | `PRECONDITION_REQUIRED` | 428; the replacement of bindings or of a federation lacks `If-Match` |
 | `RATE_LIMITED` | 429; retry delay in `details` |
 | `INTERNAL` | 500; diagnostics in server logs |
@@ -157,9 +160,10 @@ branch on codes rather than matching message text.
 
 ## Pagination and limits
 
-Collections return `items` and optional `next`. Most use `cursor`, default
-`limit=50`, maximum 200. Accounts, keys and sessions use `after`. Filters and
-ordering vary by route; unknown query parameters are rejected.
+Paginated collections return `items` and an optional `next`. Pass `next` as
+`after` for accounts, keys, sessions, IAM bindings and federations. Use `cursor`
+for other paginated collections. The default `limit` is 50 (25 for webhook
+deliveries) and the maximum is 200. Unknown query parameters are rejected.
 
 Pass `next` unchanged with the same filters. A full page may return a cursor even
 when the following page is empty. Cursors are continuation positions, not a
@@ -223,7 +227,7 @@ take the same body, up to 256 KiB:
 
 | Field | Meaning |
 | --- | --- |
-| `id` | ordos's run identifier: 1 to 64 letters, digits, dashes or dots. Required by `POST`; `PUT` takes it from the path. |
+| `id` | ordos's run identifier: 1 to 64 ASCII letters, digits, underscores, dashes or dots. Required by `POST`; `PUT` takes it from the path. |
 | `intent` | The intent the run works on. Required. On `PUT`, it must be the run's intent. |
 | `workflow` | What ordos ran. |
 | `url` | An `http` or `https` address of the run in ordos. |
@@ -269,11 +273,13 @@ do not emit another event.
 
 ## Custom roles
 
-`PUT /iam/roles/{name}` replaces a role with the full list of its permissions, and
-`?allowMissing=true` also creates it. Add `If-None-Match: *` to create a role
-without replacing one. To refuse a role that changed since you read it, send the
-ETag from `GET /iam/roles/{name}` in the `If-Match` of the PUT or DELETE. A failed
-condition returns 412.
+`PUT /iam/roles/{name}` replaces all permissions on a role. Add
+`?allowMissing=true` to create the role if it is missing. To create a role
+only if the name is available, also send `If-None-Match: *`.
+
+To update or delete only the version you read, send the ETag from
+`GET /iam/roles/{name}` in the `If-Match` header of the PUT or DELETE request.
+A failed condition returns 412.
 
 ## IAM bindings
 
@@ -306,9 +312,9 @@ ETag of the federation they read.
 
 ## Webhook deliveries
 
-Each webhook returned by the list and detail endpoints includes an `etag`.
-Send that value verbatim in the `If-Match` of a PUT or DELETE to refuse a
-webhook that changed since: a stale value returns 412. The header is optional.
+The list and detail endpoints include an `etag` for each webhook. Copy it
+verbatim into the optional `If-Match` header on PUT or DELETE. If the webhook
+has changed since you read it, the server returns 412 and leaves it unchanged.
 
 `GET /webhooks/deliveries` returns cursor-paginated delivery outcomes under
 `webhooks.deliveries.list`. `POST /webhooks/deliveries/{delivery}:retry`

@@ -28,7 +28,7 @@ export interface Webhook {
 
 /** One account, as the accounts screen lists it. */
 export interface BoardUser {
-  /** The login somebody signs in with, which is also the account's name. */
+  /** Account ID used to sign in. The display name can differ. */
   login: string;
   name: string;
   /** The roles this account holds. May be empty until Assignments grants one. */
@@ -36,7 +36,7 @@ export interface BoardUser {
   enabled: boolean;
 }
 
-/** What an account may do: a builtin name or a custom role's. */
+/** Name of a built-in or custom role. */
 export type BoardRole = string;
 
 interface AccountBody {
@@ -204,7 +204,7 @@ export function webhookErrors(
   return errors;
 }
 
-/** One attempt to deliver a webhook. */
+/** A webhook delivery and its cumulative attempt count. */
 export interface Delivery {
   id: string;
   call: Webhook;
@@ -216,7 +216,7 @@ export interface Delivery {
   created: string;
 }
 
-/** List webhook delivery attempts, most recent first. */
+/** List webhook deliveries, most recent first. */
 export async function deliveries(
   cursor?: string,
   limit = 25,
@@ -475,7 +475,7 @@ export async function deleteServiceAccount(id: string): Promise<void> {
   await write("DELETE", `/iam/serviceAccounts/${encodeURIComponent(id)}`);
 }
 
-/** One role, builtin or custom, as the role list names it. */
+/** A built-in or custom role in the role list. */
 export interface RoleSummary {
   name: BoardRole;
   builtin: boolean;
@@ -492,7 +492,7 @@ export interface PermissionInfo {
   description: string;
 }
 
-/** Builtin roles and any custom roles this board has defined, by name. */
+/** Built-in roles and any custom roles this board has defined, by name. */
 export async function roles(): Promise<RoleSummary[]> {
   return read<RoleSummary[]>("/iam/roles");
 }
@@ -536,8 +536,7 @@ export interface Binding {
   roles: BoardRole[];
 }
 
-/** Every principal's roles: local accounts (even those with none) and
- * federation grants together. Principal is a prefix match; role is exact. */
+/** List principals with assigned roles. Filter by principal prefix or exact role. */
 export async function bindings(
   principal?: string,
   role?: string,
@@ -570,7 +569,7 @@ export async function updatePrincipalRoles(
   );
 }
 
-/** Grant roles, creating a new federation binding when necessary. */
+/** Grant roles, creating the binding if this is the first assignment. */
 export async function grantPrincipalRoles(
   principal: string,
   roles: BoardRole[],
@@ -643,8 +642,7 @@ export interface FederationDraft {
   enabled?: boolean;
 }
 
-/** Trusted external token issuers. Name is a literal, case-insensitive
- * match on the id or the display name. */
+/** Filter trusted issuers by a case-insensitive substring of the ID or name. */
 export async function federations(name?: string): Promise<Federation[]> {
   return readAll<Federation>("/federations", { query: { name } });
 }
@@ -653,7 +651,7 @@ export async function getFederation(id: string): Promise<Federation> {
   return read<Federation>(`/federations/${encodeURIComponent(id)}`);
 }
 
-/** One federation with the ETag that replacing it requires. */
+/** Read a federation and its ETag for a conditional update. */
 export async function readFederation(
   id: string,
 ): Promise<{ federation: Federation; etag: string }> {
@@ -670,9 +668,8 @@ export async function createFederation(
   return write<Federation>("POST", "/federations", { body: draft });
 }
 
-/** Replace the federation version that `etag` names. 412 if it changed
- * since; 409, naming the offending grants, if the new attributes would orphan
- * an attribute an existing grant requires. */
+/** Replacement fails if the version changed (412) or an existing grant
+ * still uses an attribute being removed (409). */
 export async function updateFederation(
   draft: FederationDraft,
   etag: string,

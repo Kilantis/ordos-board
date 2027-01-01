@@ -97,13 +97,13 @@ export function Roles() {
           {
             key: "kind",
             header: "Kind",
-            cell: (role) => (role.builtin ? "Builtin" : "Custom"),
+            cell: (role) => (role.builtin ? "Built-in" : "Custom"),
           },
         ]}
       />
       {!roleList.length && !catalog.isError && (
         <p className="iam-caption">
-          {catalog.isPending ? "Reading the roles…" : "This board has no role."}
+          {catalog.isPending ? "Reading the roles…" : "This board has no roles."}
         </p>
       )}
 
@@ -200,7 +200,7 @@ function RoleDetail({
       onClose={onClose}
     >
       <p className="drawer-caption">
-        {summary.builtin ? "Builtin, read-only." : "Custom role."}
+        {summary.builtin ? "Built-in role, read-only." : "Custom role."}
       </p>
       {opened.isError && <p role="alert">Could not read this role.</p>}
       {!role && !opened.isError && (
@@ -209,14 +209,14 @@ function RoleDetail({
       {role && (
         <RolePermissions role={role} search={search} setSearch={setSearch} />
       )}
-      {!summary.builtin && ((mayUpdate && role) || mayDelete) && (
+      {!summary.builtin && role && (mayUpdate || mayDelete) && (
         <div className="drawer-actions">
-          {mayUpdate && role && (
+          {mayUpdate && (
             <Button variant="quiet" onClick={() => onEdit(role)}>
               Edit
             </Button>
           )}
-          {mayDelete && role && (
+          {mayDelete && (
             <Button variant="danger" disabled={busy} onClick={() => onDelete(role)}>
               Delete
             </Button>
@@ -236,6 +236,10 @@ function RolePermissions({
   search: string;
   setSearch: (search: string) => void;
 }) {
+  const term = search.toLowerCase();
+  const matches = role.permissions.filter((permission) =>
+    permission.toLowerCase().includes(term),
+  );
   return (
     <>
       <label>
@@ -247,23 +251,16 @@ function RolePermissions({
         />
       </label>
       <ul className="iam-list">
-        {role.permissions
-          .filter((permission) =>
-            permission.toLowerCase().includes(search.toLowerCase()),
-          )
-          .map((permission) => (
-            <li key={permission}>
-              <code>{permission}</code>
-            </li>
-          ))}
-        {role.permissions.length > 0 &&
-          !role.permissions.some((permission) =>
-            permission.toLowerCase().includes(search.toLowerCase()),
-          ) && (
-            <li className="iam-caption">No permission matches this search.</li>
-          )}
+        {matches.map((permission) => (
+          <li key={permission}>
+            <code>{permission}</code>
+          </li>
+        ))}
+        {role.permissions.length > 0 && !matches.length && (
+          <li className="iam-caption">No permission matches this search.</li>
+        )}
         {!role.permissions.length && (
-          <li className="iam-caption">This role grants no permission.</li>
+          <li className="iam-caption">This role grants no permissions.</li>
         )}
       </ul>
     </>

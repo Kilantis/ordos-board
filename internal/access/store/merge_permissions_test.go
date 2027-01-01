@@ -83,7 +83,9 @@ func checkCustomRoles(t *testing.T, database *db.Database, want map[string]strin
 			return err
 		}
 		defer rows.Close()
+		count := 0
 		for rows.Next() {
+			count++
 			var role, permissions string
 			if err := rows.Scan(&role, &permissions); err != nil {
 				return err
@@ -100,6 +102,9 @@ func checkCustomRoles(t *testing.T, database *db.Database, want map[string]strin
 					t.Errorf("%s keeps unknown permission %s", role, permission)
 				}
 			}
+		}
+		if count != len(want) {
+			t.Errorf("found %d custom roles after migration, want %d", count, len(want))
 		}
 		return rows.Err()
 	})

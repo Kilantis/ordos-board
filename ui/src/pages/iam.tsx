@@ -1,16 +1,15 @@
-import { RoleSelect } from "@kilantis/sienna/components/RoleSelect";
 /** Shared identity controls. */
+import { RoleSelect } from "@kilantis/sienna/components/RoleSelect";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { PageActions } from "../shell/page-actions";
 import { PageFrame } from "../parts/page-frame";
-import { roles, type BoardRole, type RoleSummary } from "../api/configuration";
+import { roles, type BoardRole } from "../api/configuration";
 import { useAllowed } from "../shell/permissions";
 import "./iam.css";
 
-// Only the four builtin roles get a friendlier display label; a custom
-// role's name is already what an operator chose to call it.
+// Preserve custom role names exactly as entered.
 const builtinLabels: Record<string, string> = {
   reader: "Reader",
   editor: "Editor",
@@ -18,14 +17,12 @@ const builtinLabels: Record<string, string> = {
   integration: "Integration",
 };
 
-/** The role as people read it. An account may hold none, since roles are
- * granted from Assignments and a new account starts without one. */
 export function roleLabel(role: BoardRole): string {
   if (role === "") return "No role";
   return Object.hasOwn(builtinLabels, role) ? builtinLabels[role] : role;
 }
 
-/** Builtin roles and any custom roles this board has defined. */
+/** Built-in roles and any custom roles this board has defined. */
 export function useRoleCatalog() {
   const allowed = useAllowed()("list-roles") === true;
   const catalog = useQuery({
@@ -40,13 +37,11 @@ export function useRoleCatalog() {
   };
 }
 
-/** How a set of roles reads: each name joined, or "No role" when empty. */
 export function rolesLabel(roles: BoardRole[]): string {
   return roles.length ? roles.map(roleLabel).join(", ") : "No role";
 }
 
-/** Choose any number of roles from the live catalog: an IAM binding may
- * hold several roles at once. */
+/** Keep assigned roles selectable even when the catalog is incomplete. */
 export function RoleMultiSelect({
   label,
   values,
@@ -59,21 +54,15 @@ export function RoleMultiSelect({
   onChange: (roles: BoardRole[]) => void;
 }) {
   const catalog = useRoleCatalog();
-  const known = catalog.data ?? [];
-  const missing = values.filter(
-    (role) => !known.some((one) => one.name === role),
-  );
-  const options: RoleSummary[] = [
-    ...known,
-    ...missing.map((role) => ({ name: role, builtin: false })),
-  ];
+  const known = (catalog.data ?? []).map((role) => role.name);
+  const missing = values.filter((role) => !known.includes(role));
   return (
     <RoleSelect
       label={label}
       values={values}
-      options={options.map((one) => ({
-        value: one.name,
-        label: roleLabel(one.name),
+      options={[...known, ...missing].map((name) => ({
+        value: name,
+        label: roleLabel(name),
       }))}
       disabled={disabled}
       onChange={onChange}
@@ -106,23 +95,23 @@ export function IamPage({
   );
 }
 
-/** Run one account change at a time and say how it went. */
+/** Refresh affected queries after a successful account change. */
 export function useAccountAction(keys: readonly (readonly unknown[])[]) {
   const cache = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
-  async function run(what: string, doing: () => Promise<string>) {
+  async function run(action: string, mutate: () => Promise<string>) {
     if (busy) return;
     setBusy(true);
     setError("");
     setNotice("");
     try {
-      const done = await doing();
+      const message = await mutate();
       for (const key of keys) await cache.invalidateQueries({ queryKey: key });
-      setNotice(done);
+      setNotice(message);
     } catch (thrown) {
-      setError(thrown instanceof Error ? thrown.message : `Could not ${what}.`);
+      setError(thrown instanceof Error ? thrown.message : `Could not ${action}.`);
     } finally {
       setBusy(false);
     }
@@ -130,7 +119,6 @@ export function useAccountAction(keys: readonly (readonly unknown[])[]) {
   return { busy, notice, error, run, setNotice, setError };
 }
 
-/** What the last action said, for both outcomes. */
 export function ActionReport({
   error,
   notice,

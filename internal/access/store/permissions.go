@@ -10,12 +10,9 @@ import (
 	"code.kilantis.com/ordos-board/internal/db"
 )
 
-// resolvePermissionsTx unions what the given roles grant: builtin roles
-// directly, and any custom role read fresh from auth_custom_roles in this
-// transaction — never cached, so an edit is visible to the very next request
-// that resolves it. A role that is neither builtin nor a stored custom role
-// contributes nothing: a role deleted out from under an account that still
-// lists it silently loses that grant rather than erroring the caller.
+// resolvePermissionsTx combines built-in and custom grants in catalog order.
+// Read custom roles in this transaction so changes apply on the next request.
+// Missing roles grant nothing.
 func resolvePermissionsTx(ctx context.Context, tx *sql.Tx, roles []access.Role) ([]access.Permission, error) {
 	granted := make(map[access.Permission]bool)
 	for _, permission := range access.Grants(roles) {
@@ -74,9 +71,7 @@ func canManageIdentitiesTx(ctx context.Context, tx *sql.Tx, roles []access.Role)
 	return slices.Contains(permissions, access.IAMUsersUpdate) && slices.Contains(permissions, access.IAMUsersDelete), nil
 }
 
-// ResolvePermissions is resolvePermissionsTx for a caller outside a writing
-// transaction: the per-request authorization path resolves a caller's
-// permissions fresh on every authenticated request, never from a cache.
+// ResolvePermissions looks up the current permissions for a caller’s roles.
 func (s *Store) ResolvePermissions(ctx context.Context, roles []access.Role) ([]access.Permission, error) {
 	var result []access.Permission
 	err := s.database.Read(ctx, func(tx *sql.Tx) error {

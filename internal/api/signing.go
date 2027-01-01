@@ -35,7 +35,7 @@ func (s *Server) mountSigning(group huma.API) {
 	mount(group, access.SigningKeyRotate, huma.Operation{
 		OperationID: "rotate-signing-key", Method: http.MethodPost, Path: "/signingKey:rotate",
 		Summary: "Generate a new outgoing key and activate it", MaxBodyBytes: 4096,
-		Description: "Generates a replacement key and activates it immediately. The previous key keeps publishing in the JWKS for its retention window, so in-flight tokens it signed remain verifiable.",
+		Description: "Generates a replacement key and activates it immediately. The previous public key remains in the JWKS during the retention period so receivers can verify outstanding tokens.",
 	}, func(ctx context.Context, in *rotateSigningInput) (*signingOutput, error) {
 		if s.options.SigningKeys == nil {
 			return nil, NewError(Conflict, "outgoing key storage is unavailable")

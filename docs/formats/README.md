@@ -12,12 +12,13 @@ by the Board. Convert YAML to JSON before posting.
 Send the document to `POST /api/v1/intents`. Omit `id`; the server generates
 it from `idPrefix` and a counter. Replace the document with
 `PUT /api/v1/intents/{id}`, or edit part of it with
-`PATCH /api/v1/intents/{id}`; both accept the `etag` of the last read in `If-Match`,
-to refuse a document edited since (see the [API reference](../api.md)). A title is
-enough to begin an item on the roadmap. Add sections as the intent develops; no architecture, UX or
-testing section is mandatory. Each section has a reader-facing `title` and an
-optional semantic `type`, with optional `body`, `items`, `open` and
-structured `data`.
+`PATCH /api/v1/intents/{id}`. Both accept an optional `If-Match` header with
+the document's `etag` to prevent overwriting concurrent edits. See the
+[API reference](../api.md#writes).
+
+A title is enough to add an intent to the roadmap. Add sections as the intent
+develops. Each section has a reader-facing `title` and can include a semantic
+`type`, `body`, `items`, `open` and structured `data`.
 
 Use `type: criteria` for acceptance criteria regardless of the displayed language.
 Use `open: true` for an unresolved question. Custom types and structured data are

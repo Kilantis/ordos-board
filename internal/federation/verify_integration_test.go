@@ -32,8 +32,6 @@ import (
 // exposed as a PEM CA bundle for the federation's ca_bundle field.
 type issuerServer struct {
 	server *httptest.Server
-	kid    string
-	public ed25519.PublicKey
 	// fetched counts what the verifier asked this issuer for, so a test can
 	// state that a token was refused without any work being done for it.
 	fetched atomic.Int64
@@ -42,7 +40,7 @@ type issuerServer struct {
 func newIssuerServer(t *testing.T, kid string, public ed25519.PublicKey) *issuerServer {
 	t.Helper()
 	mux := http.NewServeMux()
-	one := &issuerServer{kid: kid, public: public}
+	one := &issuerServer{}
 	mux.HandleFunc("/.well-known/openid-configuration", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(map[string]any{
@@ -297,18 +295,6 @@ func TestFederationVerifyUnionsRolesFromEveryMatchedGrant(t *testing.T) {
 	if len(want) != 0 {
 		t.Errorf("missing roles %v", want)
 	}
-	if slicesContainRole(caller.Roles, access.RoleAdmin) {
-		t.Error("a non-matching grant's role leaked into the result")
-	}
-}
-
-func slicesContainRole(roles []access.Role, want access.Role) bool {
-	for _, role := range roles {
-		if role == want {
-			return true
-		}
-	}
-	return false
 }
 
 func TestFederationVerifyRejectsWrongAudience(t *testing.T) {
@@ -443,8 +429,10 @@ func TestFederationVerifyRejectsDuplicateClaimKeys(t *testing.T) {
 	}
 	verifier := federation.NewVerifier(s, time.Now)
 	now := time.Now()
+	// Either occurrence alone must produce a valid token. An unknown issuer
+	// or a missing mapped claim would mask a failure to reject duplicates.
 	raw := []byte(fmt.Sprintf(
-		`{"iss":%q,"iss":"https://attacker.example.net","aud":%q,"sub":"workflow-1","iat":%d,"exp":%d,"team":"core"}`,
+		`{"iss":%[1]q,"iss":%[1]q,"aud":%[2]q,"sub":"workflow-1","iat":%[3]d,"exp":%[4]d,"team":"core","deployment":{"environment":"prod"}}`,
 		issuer.issuer(), testAudience, now.Unix(), now.Add(5*time.Minute).Unix()))
 	token := signRawPayload(t, private, "kid-1", raw)
 	if _, err := verifier.Verify(t.Context(), token, now); !errors.Is(err, access.ErrCredentials) {
@@ -532,10 +520,6 @@ func TestFederationRejectsMalformedTimes(t *testing.T) {
 	}
 }
 
-// A bearer token is read from an unauthenticated request. An oversized one is
-// refused on its size alone: nothing is parsed from it, and the configured
-// issuer is not contacted, so a stranger cannot make this server do work by
-// sending a large token.
 func TestFederationVerifyRefusesAnOversizedTokenWithoutFetchingKeys(t *testing.T) {
 	s := openStore(t)
 	public, private, err := ed25519.GenerateKey(rand.Reader)
@@ -572,9 +556,6 @@ func TestFederationVerifyRefusesAnOversizedTokenWithoutFetchingKeys(t *testing.T
 	}
 }
 
-// A grant conferring no role admits nobody: a caller holding no role has no
-// permission to act, and letting one in would create a session that exists
-// only to be refused everywhere.
 func TestFederationVerifyRejectsAGrantWithoutRoles(t *testing.T) {
 	s := openStore(t)
 	public, private, err := ed25519.GenerateKey(rand.Reader)

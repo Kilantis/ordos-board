@@ -109,7 +109,7 @@ export function Navigation({ path }: { path: string }): ReactElement {
   const session = useSession();
   const can = useAllowed();
   const router = useRouter();
-  // A destination is offered when the page it opens may open.
+  // Use the same access rules for navigation and direct links.
   const offered = destinations.filter(
     (one) =>
       pageAllowed(

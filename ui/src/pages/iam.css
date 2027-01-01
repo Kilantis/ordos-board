@@ -5,60 +5,10 @@
   max-width: 60rem;
 }
 
-[data-page="iam"] .iam-title {
-  margin: 0;
-  font-size: var(--text-xl);
-  color: var(--page-title);
-}
-
 [data-page="iam"] .iam-caption {
   margin: 0;
   color: var(--page-meta);
   font-size: var(--text-sm);
-}
-
-[data-page="iam"] .iam-rows {
-  display: flex;
-  flex-direction: column;
-  background: none;
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-  overflow: visible;
-}
-
-[data-page="iam"] .iam-row {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(7rem, 1fr) minmax(9rem, 1fr) var(--iam-actions-width, 220px);
-  gap: var(--space-3);
-  align-items: center;
-  width: 100%;
-  padding: var(--space-3) var(--space-4);
-  border: 0;
-  border-bottom: 1px solid var(--line);
-  color: var(--tx);
-  text-align: left;
-  font: inherit;
-}
-
-[data-page="iam"] .iam-rows > .iam-detail {
-  border-bottom: 1px solid var(--line);
-}
-
-[data-page="iam"] .iam-rows > *:last-child {
-  border-bottom: 0;
-}
-
-[data-page="iam"] button.iam-row {
-  cursor: pointer;
-}
-
-[data-page="iam"] button.iam-row:hover {
-  background: var(--row-hover-bg);
-}
-
-[data-page="iam"] .iam-row[aria-current="true"] {
-  background: var(--row-selected-bg);
 }
 
 [data-page="iam"] .iam-actions {
@@ -100,24 +50,6 @@
   gap: var(--space-2);
 }
 
-
-
-[data-page="iam"] .iam-role {
-  color: var(--tx-2);
-}
-
-[data-page="iam"] .iam-grants {
-  margin: 0;
-  padding-left: var(--space-4);
-  color: var(--tx-2);
-  font-size: var(--text-sm);
-  line-height: var(--leading-copy);
-}
-
-[data-page="iam"] .iam-row > * {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
 [data-page="iam"] .iam-actions {
   min-width: 0;
 }
@@ -131,77 +63,9 @@
   max-width: 100%;
 }
 @media (max-width: 700px) {
-  [data-page="iam"] .iam-row {
-    grid-template-columns: minmax(0, 1fr) auto;
-    padding: 12px;
-  }
-  [data-page="iam"] .iam-row > .iam-actions {
-    grid-column: 1 / -1;
-  }
   [data-page="iam"] .iam-pair {
     grid-template-columns: minmax(0, 1fr);
   }
-  [data-page="iam"] .iam-row .iam-actions .ds-button {
-    flex: 0 1 auto;
-  }
-}
-[data-page="iam"] .iam-permissions summary {
-  cursor: pointer;
-  font-size: 13px;
-}
-[data-page="iam"] .iam-permissions ul {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 6px 16px;
-  list-style: none;
-  padding: 0;
-  font-size: 12px;
-}
-[data-page="iam"] .iam-permissions code {
-  overflow-wrap: anywhere;
-}
-[data-page="iam"] .iam-heading {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-[data-page="iam"] .iam-columns {
-  color: var(--tx-3);
-  font-size: 12px;
-  background: var(--surface-2);
-}
-[data-page="iam"] .iam-columns > :last-child {
-  text-align: right;
-}
-@media (max-width: 700px) {
-  [data-page="iam"] .iam-columns {
-    display: none;
-  }
-  [data-page="iam"] .iam-row > .iam-actions {
-    justify-content: flex-start;
-  }
-}
-
-[data-page="iam"][data-view="users"] {
-  --iam-actions-width: 280px;
-}
-
-[data-page="iam"] .iam-row--roles,
-[data-page="iam"] .iam-columns--roles {
-  grid-template-columns: minmax(0, 1fr) 7rem 10rem;
-}
-[data-page="iam"] button.iam-row--roles {
-  text-align: left;
-}
-
-[data-page="iam"] .iam-row--federations,
-[data-page="iam"] .iam-columns--federations {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 7rem;
-}
-[data-page="iam"] button.iam-row--federations {
-  text-align: left;
 }
 
 /* Account lists must not depend on the lazy-loaded Settings stylesheet. */
@@ -237,15 +101,6 @@
   margin-top: var(--space-3);
 }
 
-[data-page="iam"] .role-multi-select {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin: 0;
-  padding: var(--space-2);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-}
 [data-page="iam"] .role-permission-picker {
   display: flex;
   flex-direction: column;
@@ -267,9 +122,6 @@
   color: var(--tx-3);
   font-size: var(--text-xs);
 }
-
-
-
 
 .page.page-frame[data-page="iam"][data-view="users"] { padding: 0; }
 [data-page="iam"][data-view="users"] > .wrap { max-width: none; }

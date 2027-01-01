@@ -51,18 +51,16 @@ for the browser to download.
 The CLI command `ordos-board service-account key generate ID KEY --output FILE`
 creates the pair locally, writes a new private file and registers only the
 public key. If registration fails, the file is removed. Use
-`ordos-board login --credentials FILE` to sign in. A lost private key cannot be
-recovered. Outgoing webhook private keys are encrypted in SQLite with the installation
+`ordos-board login https://board.example.net --credentials FILE` to sign in.
+A lost private key cannot be recovered. Outgoing webhook private keys are encrypted in SQLite with the installation
 `data-directory/.encryption-key`, stored outside the database with owner-only access. Back up both.
 `POST /signingKey:rotate` generates a replacement outgoing key and activates
 it in one call; no restart is needed.
 
-`GET /iam/serviceAccounts/{id}/jwks.json` is public and republishes the same
-registered keys as a standard `{"keys":[...]}` JWK Set (`kty: OKP`, `crv:
-Ed25519`, cached 60 seconds) — for a third party that wants to verify a
-signature made with `{APIURL}/api/v1/iam/serviceAccounts/{id}/jwks.json` as
-the key source, without needing its own copy of the PEM. `GET .../keys` returns
-the same keys as PEM.
+Anyone can fetch a service account's registered public keys from
+`GET /iam/serviceAccounts/{id}/jwks.json`. This endpoint returns a JWK Set
+(`kty: OKP`, `crv: Ed25519`) that verifiers can cache for 60 seconds.
+The authenticated `GET .../keys` endpoint returns the same keys in PEM format.
 
 ## Outgoing federation
 
@@ -116,33 +114,32 @@ A template must reference at least one claim, and a claim that is missing or
 is not a string, number or boolean rejects the token rather than resolving to
 nothing.
 
-`subject set` is the identity template: what tells two callers of this
-federation apart. It becomes the caller's id, `fed:<federation>:subject:<identity>`,
-and `subject` is reserved for it — no mapped attribute may be named that, so
-a mapping can never shadow an identity. `attribute add` renders the other
-values a binding can require. A federation with a privately hosted issuer
-trusts an extra `--ca-bundle FILE` of PEM CA certificates — TLS verification
-itself is never optional or disableable.
+Use `subject set` to choose which claims identify a caller. The rendered
+subject becomes part of the caller's ID, `fed:<federation>:subject:<identity>`.
+Use `attribute add` to map other claims for role assignments. The name
+`subject` is reserved for the identity template.
 
-A grant is an IAM binding whose principal is
-`fed:<federation-id>:<attribute>:<value>`, read by cutting its first three
-colons; the value is the literal remainder, so a slash, a colon or an `@`
-needs no escaping. Federation ids and attribute names are lowercase letters,
-digits and hyphens:
+For an issuer with a private certificate authority, supply its PEM certificates
+with `--ca-bundle FILE`. The board always verifies TLS certificates.
+
+A federation binding grants roles to a principal of the form
+`fed:<federation-id>:<attribute>:<value>`. The value includes everything after
+the third colon, so it can contain slashes, colons or `@`. Federation IDs and
+attribute names use lowercase letters, digits and hyphens.
 
 ```
 ordos-board iam-binding create fed:github-actions:repo:org/name --role reader
 ordos-board iam-binding create fed:github-actions:subject:org/name:refs/heads/main --role editor
 ```
 
-Exactly one attribute scopes each binding, and it is required: there is no
-federation-wide grant. Requiring `subject` targets one exact caller; requiring
-a mapped attribute targets everyone it renders the same value for. One caller
-can match several bindings at once, and its effective roles are the union of
-everything it matches. No match at all is a plain refusal — nothing is
-auto-provisioned. Concatenating claims without a separator they cannot contain
-can make two identities render one value (`{{a}}{{b}}` matches `x`+`yz` and
-`xy`+`z` alike); choosing the format is the operator's.
+Each binding matches one attribute. Use `subject` to grant roles to one caller
+or a mapped attribute to grant them to everyone with the same value. A caller
+receives the union of all matching roles. The board denies access if no binding
+grants a role.
+
+When combining claims, choose a separator that cannot appear in either claim.
+For example, `{{a}}{{b}}` produces the same identity for `x` and `yz` as it does
+for `xy` and `z`.
 
 `ordos-board federation disable <id>` stops authenticating its
 tokens on the very next request; deleting a federation cascades its grants.
@@ -151,13 +148,12 @@ On creation, a federation defaults to enabled. On replacement, omitting
 `enabled` preserves its current state. The body ID must match the URL.
 Use HTTPS URLs without embedded credentials or fragments, an issuer without
 a query string, and at least one nonblank audience.
-The discovery document and JWKS are fetched bounded (5s, 64KB, no redirects,
-system roots plus the configured `--ca-bundle`) and cached up to 10 minutes,
-refreshing early — coalesced, rate-limited — only when a token's `kid` is not
-yet in the cached set. A presented token is bounded before it is read at all:
-at most 64KB of credential and 16KB of claims, so an oversized one is refused
-without the issuer being contacted. A caller that matches only grants conferring
-no role is refused like one that matches nothing.
+The board rejects credentials over 64 KiB and claims over 16 KiB before
+contacting the issuer. It fetches the discovery document and JWKS with a
+five-second timeout, a 64 KiB response limit and no redirects. It trusts
+system roots and any certificates supplied with `--ca-bundle`. The cache
+lasts up to ten minutes. An unknown `kid` can trigger an early refresh.
+The board limits how often it refreshes and combines concurrent requests.
 
 ## Permissions
 
@@ -168,9 +164,9 @@ composite-view checks happen in handlers.
 | Role | Access |
 | --- | --- |
 | `reader` | Read work, process, the filed proof, notifications, discussions and roles |
-| `editor` | Reader plus document edits (including dependencies), lifecycle and order changes, discussions, uploads and readable settings |
-| `admin` | Configuration and accounts, excluding comment update/delete |
-| `integration` | Publish and update intents; close them (not reopen); maintain roadmap order; file proofs; report runs; read process and notifications; read and upload files; read and create topic comments, and read, create, update and delete intent comments |
+| `editor` | Reader plus document edits (including dependencies), lifecycle and order changes, discussions, uploads, and read access to settings and webhooks |
+| `admin` | All permissions except editing and deleting comments |
+| `integration` | Create, edit, move, reorder and close intents. Read and file proofs, report runs, read the process and notifications, download and upload files, read and update topics, read and post topic comments, and manage intent comments. |
 
 The exact grants live in [role.go](../internal/access/role.go).
 States have no owner. Closure belongs to each intent. Closed intents reject
@@ -187,13 +183,13 @@ filter on the ID or display name, applied before pagination.
 
 `PUT /iam/roles/{name}` replaces a custom role's `permissions`. Add
 `allowMissing=true` to create a missing role. To avoid replacing an existing
-role, also send `If-None-Match: *`. To refuse a role that changed since you read
-it, send the ETag returned by GET in the `If-Match` of the PUT or DELETE. A
-failed condition returns 412.
+role, also send `If-None-Match: *`. To update or delete
+only the version you read, send the ETag returned by GET in the `If-Match`
+header of the PUT or DELETE request. A failed condition returns 412.
 
-`ordos-board role update` and `role delete` apply to the role as it is now. To
-refuse any other version than the one you reviewed, pass the `etag` from
-`ordos-board role show NAME` with `--etag`. The CLI requires at least one
+By default, `ordos-board role update` and `role delete` skip the version check.
+To enable it, pass the `etag` from `ordos-board role show NAME` with `--etag`.
+The CLI requires at least one
 `--permission` for role creation or replacement and at least one `--role` for
 binding creation or replacement. Use
 `iam-binding delete` to revoke all roles from a principal.
@@ -204,13 +200,17 @@ the role's permissions. Readers, editors and administrators have both permission
 Integrations have neither. Any authenticated caller can read the permission
 catalog with `GET /iam/permissions`.
 
-Custom roles cannot use builtin names. Callers can grant only permissions they
-already have, including when editing a role. Permissions are resolved on every
-authenticated request, so assignment and role changes take effect on the next
-request. The API contract names the permission each operation requires
-(`x-ordos-board-permission`); the interface shows only the pages and actions
-whose operations the caller may call. `DELETE /iam/roles/{name}` rejects builtin
-roles and returns 409 if the role is still assigned.
+Custom roles cannot use built-in role names. Callers can grant only permissions
+they hold, with one exception. Callers with all the permissions of `admin`
+can also grant permission to edit and delete comments. They need a separate
+grant to edit or delete comments themselves.
+
+The board checks role permissions on every authenticated request. Changing an
+account's role assignments revokes its active sessions and access tokens.
+The API contract lists each operation's permission (`x-ordos-board-permission`).
+The interface uses those permissions to decide which pages and actions to show.
+`DELETE /iam/roles/{name}` rejects built-in roles and returns 409 if the role
+is still assigned.
 
 A binding identifies its principal as an account ID for a user, `sa:<name>` for
 a service account, or `fed:<federation-id>:<attribute>:<value>` for a federated
@@ -237,6 +237,7 @@ Webhook configuration and testing require administrative permissions. Test
 sends a real request. Service-authenticated endpoints must match their audience;
 redirects are rejected. Delivery errors do not roll back the triggering change.
 
-MCP at `/mcp` uses these same service-account JWTs and checks them on every
-request. Each tool keeps its HTTP route permission; browser sessions cannot
-authenticate MCP. See [API](api.md#mcp) for the transport and token exchange.
+Exchange a service account assertion for an access token before calling `/mcp`.
+The board checks the token on every request. Each tool requires the same
+permission as its HTTP route. MCP does not accept browser sessions.
+See [API](api.md#mcp) for the transport and token exchange.

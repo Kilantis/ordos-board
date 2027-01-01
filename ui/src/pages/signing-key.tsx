@@ -5,7 +5,6 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { signingKey, rotateSigningKey } from "../api/configuration";
 import { PageFrame } from "../parts/page-frame";
 import { PageActions } from "../shell/page-actions";
-import "./settings.css";
 import "./settings-editor.css";
 
 export function SigningKey() {

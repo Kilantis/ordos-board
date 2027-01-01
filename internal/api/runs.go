@@ -108,7 +108,7 @@ func (s *Server) mountRuns(group huma.API) {
 	mount(group, access.RunsUpdate, huma.Operation{
 		OperationID: "update-run", Method: http.MethodPut, Path: "/runs/{run}",
 		Summary: "Report a run's progress", MaxBodyBytes: 256 * 1024,
-		Description: "Replaces what the board holds about the run. The board keeps what ordos last said, not a history of what it said before.",
+		Description: "Replaces the previous report. The board stores only the latest report for each run.",
 	}, func(ctx context.Context, in *updateRunInput) (*runOutput, error) {
 		run, err := s.options.Intents.UpdateRun(ctx, runOf(in.Body, in.Run), s.options.Now())
 		if err != nil {

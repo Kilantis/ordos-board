@@ -55,8 +55,7 @@ export function Federations() {
   ]);
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<string>();
-  // Saving replaces the version an edit started from, so the editor reads it
-  // with its ETag rather than from the list.
+  // Only the detail response includes the ETag needed to save edits.
   const version = useQuery({
     queryKey: ["federation-version", editing],
     queryFn: () => readFederation(editing ?? ""),
@@ -263,7 +262,6 @@ function FederationEditor({
   remove,
 }: {
   existing?: Federation;
-  /** The stored version an edit starts from, with the ETag its save names. */
   version?: { federation: Federation; etag: string };
   versionError?: boolean;
   busy: boolean;
@@ -275,7 +273,7 @@ function FederationEditor({
   remove?: () => void;
 }) {
   const frame = useRef<HTMLDialogElement>(null);
-  // What the edit started from; a new federation is edited at once.
+  // Keep the original draft and ETag together across background refreshes.
   const [start, setStart] = useState<{ draft: Draft; etag: string }>();
   const [draft, setDraft] = useState<Draft>(draftOf(existing));
   const [audienceInput, setAudienceInput] = useState("");
@@ -501,16 +499,15 @@ function FederationEditor({
               />
             </label>
             <p className="drawer-caption">
-              What tells two callers of this federation apart, rendered from the
-              verified claims: {"{{sub}}"}, or {"{{repository}}:{{ref}}"}. A
-              claim that is missing or is not a string, number or boolean
-              rejects the token. Bindings can require it under the name
-              &quot;subject&quot;.
+              Identify each caller by verified claims such as {"{{sub}}"} or{" "}
+              {"{{repository}}:{{ref}}"}. Bindings can match this value using
+              &quot;subject&quot;. The board rejects tokens if a required claim
+              is missing or its value is not a string, number or boolean.
             </p>
             <p className="drawer-caption">
-              Attributes render other values a binding can require. Text outside
-              the braces is literal; a nested claim is a path,{" "}
-              {"{{actor/login}}"}.
+              Define other values for bindings to match below. Use a slash for
+              nested claims, as in {"{{actor/login}}"}. Text outside the braces
+              is literal.
             </p>
             {draft.attributes.map((one, index) => (
               <div className="iam-pair" key={index}>

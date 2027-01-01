@@ -461,7 +461,11 @@ async function handle(
     body,
     query: address.searchParams,
     headers,
-    name: headers.get("X-File-Name") ?? undefined,
+    name: headers.has("X-File-Name")
+      ? new TextDecoder().decode(
+          Uint8Array.from(headers.get("X-File-Name")!, (c) => c.charCodeAt(0)),
+        )
+      : undefined,
     length: init?.body instanceof Blob ? init.body.size : undefined,
   });
 }
@@ -1848,17 +1852,15 @@ const routes: Record<string, (request: TestRequest) => Response> = {
     const principal = pathID(request, 3);
     const current = allBindings().find(
       (one) => one.principal === principal,
-    )?.roles;
+    );
     if (!current) return errorResponse("NOT_FOUND", "no such binding", 404);
     const add = (request.body.add as string[] | undefined) ?? [];
     const remove = (request.body.remove as string[] | undefined) ?? [];
-    const next = [...new Set([...current, ...add])].filter(
+    const next = [...new Set([...current.roles, ...add])].filter(
       (one) => !remove.includes(one),
     );
     applyPrincipalRoles(principal, next);
-    return jsonResponse(
-      allBindings().find((one) => one.principal === principal),
-    );
+    return jsonResponse({ ...current, roles: next });
   },
 
   "DELETE /iam/bindings/principals/{id}": (request) => {
@@ -1867,13 +1869,9 @@ const routes: Record<string, (request: TestRequest) => Response> = {
   },
 
   "GET /federations": (request) => {
-    const filter = (request.query.get("name") ?? "").toLowerCase();
     return jsonResponse({
-      items: testBoard().federations.filter(
-        (one) =>
-          !filter ||
-          one.id.toLowerCase() === filter ||
-          one.name.toLowerCase() === filter,
+      items: testBoard().federations.filter((one) =>
+        matchesName(request.query.get("name"), one.id, one.name),
       ),
     });
   },
@@ -2029,11 +2027,10 @@ function allBindings() {
     ...testBoard().users.map((one) => bindingBodyFor("user", one)),
     ...testBoard().services.map((one) => bindingBodyFor("service", one)),
     ...testBoard().grants.map((one) => bindingBodyForGrant(one)),
-  ];
+  ].filter((binding) => binding.roles.length > 0);
 }
 
-/** bindingBodyEmpty answers what a principal with no binding yet looks like,
- * for a PUT ?allowMissing=true that ended up granting no roles. */
+/** Writes return an empty role list when the last assignment disappears. */
 function bindingBodyEmpty(parsed: ParsedPrincipal): {
   principal: string;
   kind: "user" | "service" | "federation";

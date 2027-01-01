@@ -33,8 +33,7 @@ test("intent and proof are tabs sharing one comment draft and thread", async () 
   await within(screen.getByRole("log")).findByText(
     "Keep this while reading proof",
   );
-  // A comment written from the recording joins the work's conversation, and
-  // records which recording it was written from.
+  // The intent comment retains the ID of the proof open when it was posted.
   const saved = await intent("ORD-42");
   expect(saved.ok && saved.value.conversation.at(-1)?.proof).toBe(
     saved.ok ? saved.value.recording : undefined,
@@ -107,17 +106,17 @@ test("dependencies show both directions and link directly", async () => {
 test("files can be dropped over the entire comment form", async () => {
   opened("/intents/ORD-44");
   const box = await screen.findByRole("textbox", { name: "Your message" });
-  const file = new File(["example"], "example.txt", { type: "text/plain" });
+  const file = new File(["example"], "résumé-日本語.txt", { type: "text/plain" });
   fireEvent.drop(box, { dataTransfer: { files: [file] } });
   // The file is stored before the message that will refer to it.
   expect(
-    await screen.findByRole("button", { name: "Remove example.txt" }),
+    await screen.findByRole("button", { name: "Remove résumé-日本語.txt" }),
   ).toBeDefined();
   fireEvent.change(box, { target: { value: "See this example" } });
   fireEvent.click(screen.getByRole("button", { name: "Comment" }));
   await within(screen.getByRole("log")).findByText("See this example");
   expect(
-    within(screen.getByRole("log")).getByText("example.txt"),
+    within(screen.getByRole("log")).getByText("résumé-日本語.txt"),
   ).toBeDefined();
 });
 test("an unknown intent provides the way back", async () => {
@@ -163,7 +162,6 @@ test("discussion rail hides comments without discarding the draft", async () => 
 test("a dependency is recorded and removed from the intent", async () => {
   opened("/intents/ORD-44");
   await screen.findByText("Depends on");
-  // The control appears once the board has said this reader may record one.
   fireEvent.click(
     await screen.findByRole("button", { name: "Add dependency" }),
   );
@@ -220,7 +218,7 @@ test("an intent's title and multiline description can be rewritten", async () =>
     target: { value: "The hooks face, renamed" },
   });
   const description = screen.getByRole("textbox", {
-    name: "What somebody wants",
+    name: "Desired outcome",
   });
   expect(description.tagName).toBe("TEXTAREA");
   fireEvent.change(description, {
@@ -298,7 +296,7 @@ test("an intent can be closed and reopened without losing its content", async ()
   );
 });
 
-test("a reader is offered no way to rewrite or close", async () => {
+test("readers cannot edit, close or transition an intent", async () => {
   start();
   allows("intents.list", "intents.get", "intents.comments.list");
   opened("/intents/ORD-44");
@@ -308,7 +306,7 @@ test("a reader is offered no way to rewrite or close", async () => {
   expect(screen.queryByRole("combobox", { name: "Change status" })).toBeNull();
 });
 
-test("your own message can be rewritten and taken back", async () => {
+test("authors can edit and delete their messages", async () => {
   opened("/intents/ORD-43");
   const box = await screen.findByRole("textbox", { name: "Your message" });
   fireEvent.change(box, { target: { value: "Mine to fix" } });
@@ -347,21 +345,8 @@ test("without route permission no comment can be edited", async () => {
   );
   opened("/intents/ORD-43");
   const log = await screen.findByRole("log");
-  // ORD-43's conversation is what ordos said; none of it is this reader's. The
-  // "Mark all read" button is enabled once those messages have arrived.
-  await waitFor(() =>
-    expect(
-      (
-        screen.getByRole("button", {
-          name: "Mark all read",
-        }) as HTMLButtonElement
-      ).disabled,
-    ).toBe(false),
-  );
-  expect(
-    within(log).queryAllByRole("button", { name: /Edit message/ }),
-    "nothing of ordos's is offered for editing",
-  ).toHaveLength(0);
+  await waitFor(() => expect(within(log).getAllByRole("article").length).toBeGreaterThan(0));
+  expect(within(log).queryByRole("button", { name: /Edit message/ })).toBeNull();
 });
 
 test("a comment waits for its attachment upload", async () => {
@@ -393,9 +378,7 @@ test("a comment waits for its attachment upload", async () => {
   vi.unstubAllGlobals();
 });
 
-// `closed` is now a field on the intent itself, independent of which state
-// it sits in; the mock's `/intents/{id}` body is overridden for the once so
-// the screen sees a closed intent without the board needing to model one.
+// A closed intent retains its workflow state.
 function closedIntentBody(): Record<string, unknown> {
   return {
     id: "ORD-44",
@@ -520,7 +503,7 @@ test("unresolved questions include their options and recorded data", async () =>
   expect(screen.getByText(/"ref": "recorded"/)).toBeDefined();
 });
 
-test("a message deleted elsewhere while it is edited gives the actions back", async () => {
+test("deleting a message elsewhere closes its editor and restores the other edit buttons", async () => {
   start();
   opened("/intents/ORD-42");
   const edits = await screen.findAllByRole("button", {

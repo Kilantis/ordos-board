@@ -190,3 +190,30 @@ func TestFederationUpdateRequiresTheStoredVersion(t *testing.T) {
 		t.Fatalf("update of a missing federation: %v", err)
 	}
 }
+
+func TestNameFiltersIgnoreUnicodeCaseAndKeepAccents(t *testing.T) {
+	s := open(t)
+	now := time.Now()
+	account := access.Identity{ID: "Élodie", Kind: access.OfService, Name: "Équipe", Enabled: true}
+	if err := s.CreateIdentity(t.Context(), account, "", now); err != nil {
+		t.Fatal(err)
+	}
+	f := store.FederationInfo{ID: "team", Name: "Équipe", Issuer: "https://team.example", Audiences: []string{"board"}, Attributes: access.AttributeMapping{Subject: access.Subject{Value: "{{sub}}"}}}
+	if err := s.CreateFederation(t.Context(), f, now); err != nil {
+		t.Fatal(err)
+	}
+	for query, want := range map[string]int{"éQU": 1, "equ": 0} {
+		accounts, err := s.ListIdentities(t.Context(), account.Kind, query, "", 1)
+		if err != nil || len(accounts) != want {
+			t.Errorf("accounts matching %q = %v, %v", query, accounts, err)
+		}
+		federations, err := s.ListFederations(t.Context(), query, "", 1)
+		if err != nil || len(federations) != want {
+			t.Errorf("federations matching %q = %v, %v", query, federations, err)
+		}
+	}
+	accounts, err := s.ListIdentities(t.Context(), account.Kind, "élo", "", 1)
+	if err != nil || len(accounts) != 1 {
+		t.Errorf("account ID search = %v, %v", accounts, err)
+	}
+}

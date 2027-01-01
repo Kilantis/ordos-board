@@ -128,11 +128,12 @@ func (s *Store) ListFederations(ctx context.Context, name, after string, limit i
 	if err := checkLimit(limit); err != nil {
 		return nil, err
 	}
+	name = strings.ToLower(name)
 	result := []FederationInfo{}
 	err := s.database.Read(ctx, func(tx *sql.Tx) error {
 		rows, err := tx.QueryContext(ctx,
 			"SELECT id, name, issuer, discovery_url, audiences, ca_bundle, attribute_mapping, enabled, created, updated"+
-				" FROM auth_federations WHERE id > ? AND (? = '' OR instr(lower(id), lower(?)) > 0 OR instr(lower(name), lower(?)) > 0) ORDER BY id LIMIT ?", after, name, name, name, limit)
+				" FROM auth_federations WHERE id > ? AND "+nameFilter+" ORDER BY id LIMIT ?", after, name, name, name, limit)
 		if err != nil {
 			return err
 		}
@@ -149,12 +150,8 @@ func (s *Store) ListFederations(ctx context.Context, name, after string, limit i
 	return result, err
 }
 
-// UpdateFederation replaces a federation's configuration when ifMatch is the
-// ETag of the stored version. If the new
-// attribute mapping drops an attribute name an existing grant still
-// requires, the update is refused with *access.AttributeInUseError rather
-// than silently orphaning that grant. The permission ceiling covers current
-// grants and role definitions in the same transaction as the trust change.
+// UpdateFederation requires the stored ETag and preserves attributes used by grants.
+// Check the caller’s grant limits in the same transaction as the trust change.
 func (s *Store) UpdateFederation(ctx context.Context, f FederationInfo, ifMatch string, now time.Time, granted []access.Permission) error {
 	if err := checkFederation(f); err != nil {
 		return err

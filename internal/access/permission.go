@@ -29,8 +29,7 @@ const (
 	IntentsNotificationsList Permission = "intents.notifications.list"
 	NotificationsList        Permission = "notifications.list"
 
-	// Runs are what ordos reports about a run of its own. The board stores and
-	// draws them; it starts nothing, so there is no run.delete or run.stop.
+	// ordos controls execution. The board stores and displays run reports.
 	RunsList   Permission = "runs.list"
 	RunsGet    Permission = "runs.get"
 	RunsCreate Permission = "runs.create"
@@ -134,8 +133,6 @@ const (
 	IAMBindingsUpdate Permission = "iam.bindings.update"
 )
 
-// permissions lists every supported permission, grouped as docs/security.md
-// presents them so an omission is easy to see.
 var permissions = []Permission{
 	IntentsList, IntentsGet, IntentsCreate, IntentsUpdate,
 	IntentsClose, IntentsOpen, IntentsTransition, IntentsReorder,

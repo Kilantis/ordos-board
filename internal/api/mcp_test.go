@@ -84,16 +84,21 @@ func TestMCPUsesServiceIdentityAndHTTPPermissions(t *testing.T) {
 	for _, tool := range tools.Tools {
 		names[tool.Name] = true
 	}
-	for _, name := range []string{"list_intents", "get_intent", "file_proof"} {
+	for _, name := range []string{"create_object", "get_object"} {
+		if names[name] {
+			t.Errorf("binary HTTP operation %s advertised as an MCP tool", name)
+		}
+	}
+	for _, name := range []string{"list_intents", "get_intent", "file_proof", "list_objects", "get_object_metadata"} {
 		if !names[name] {
 			t.Fatalf("missing %s; tools=%v", name, names)
 		}
 	}
 	result, err := session.CallTool(t.Context(), &mcp.CallToolParams{Name: "list_intents", Arguments: map[string]any{"query": map[string]any{"limit": 1}}})
 	if err != nil || result.IsError {
-		t.Fatalf("list: %+v %v content=%+v", result, err, result.Content[0])
+		t.Fatalf("list: %+v %v", result, err)
 	}
-	result, err = session.CallTool(t.Context(), &mcp.CallToolParams{Name: "create_intent", Arguments: map[string]any{"body": map[string]any{"id": "ORD-1", "title": "No permission"}}})
+	result, err = session.CallTool(t.Context(), &mcp.CallToolParams{Name: "create_intent", Arguments: map[string]any{"body": map[string]any{"title": "No permission"}}})
 	if err != nil || !result.IsError {
 		t.Fatalf("write permission bypass: %+v %v", result, err)
 	}

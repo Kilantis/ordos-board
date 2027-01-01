@@ -656,15 +656,6 @@
   text-decoration: underline;
 }
 
-.proof-history-toolbar,
-.proof-history {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-  padding-block: 0.5rem;
-}
-
 [data-page="proof"] .doc,
 [data-page="proof"] .sec,
 [data-page="proof"] .r__b,

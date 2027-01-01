@@ -19,13 +19,8 @@ import (
 	"code.kilantis.com/ordos-board/internal/access"
 )
 
-// adminClient starts a real board and server, creates its administrator,
-// signs in, and returns an authenticated remoteClient pointed at it, so a
-// remote command can be called directly against a live server the same way
-// runRemote would call it. Signing in checks the request's Origin against the
-// board's own configured api-url, so the listener is bound first and api-url
-// is set from its real address, rather than the placeholder origin
-// working(t)'s config uses for tests that never sign in over HTTP.
+// adminClient signs in to a test board as its administrator. Bind the listener
+// first so api-url matches the Origin that the server checks at login.
 func adminClient(t *testing.T) (*remoteClient, *board) {
 	t.Helper()
 	directory := t.TempDir()
@@ -241,8 +236,7 @@ func TestRoleChangesAcceptAVersion(t *testing.T) {
 	}
 }
 
-// A refused key was not registered: its file is worth nothing, and would stop
-// the next attempt.
+// A leftover credentials file would prevent a retry at the same path.
 func TestRefusedKeyLeavesNoFile(t *testing.T) {
 	client, _ := adminClient(t)
 	output := filepath.Join(t.TempDir(), "credentials.json")

@@ -71,8 +71,7 @@ type Options struct {
 	// CA contains the generated root certificate in PEM format, or nil.
 	CA []byte
 
-	// Interface is the built interface, served under the API. It may be nil,
-	// which serves the API alone.
+	// Interface serves the built UI at the site root. Leave it nil for API-only use.
 	Interface fs.FS
 
 	// Health is what the health check reports on.
@@ -184,8 +183,6 @@ func apiConfig() huma.Config {
 	// Huma's $schema injection would put a field in every body that the
 	// declared types do not have.
 	config.CreateHooks = nil
-	// An unknown filter is a request for something other than what would be
-	// answered, so it is refused rather than quietly ignored.
 	config.RejectUnknownQueryParameters = true
 	return config
 }
@@ -233,8 +230,6 @@ func mount[I, O any](to huma.API, want access.Permission, operation huma.Operati
 	if operation.Extensions == nil {
 		operation.Extensions = map[string]any{}
 	}
-	// The contract says what each operation requires, which is how the
-	// authority is reviewed without reading the server.
 	operation.Extensions[permissionExtension] = want
 	operation.Errors = append(operation.Errors, errorStatuses...)
 	huma.Register(to, operation, handle)

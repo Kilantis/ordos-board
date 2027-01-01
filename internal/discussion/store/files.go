@@ -84,19 +84,15 @@ func (s *Store) ListFiles(ctx context.Context, after string, limit int) ([]discu
 	if limit < 1 || limit > MaxPage {
 		return nil, "", fmt.Errorf("field limit: page size must be between 1 and %d, got %d", MaxPage, limit)
 	}
-	var where []string
+	query := "SELECT id, name, size, media_type, owner, created FROM files"
 	var values []any
 	if after != "" {
 		created, id, found := strings.Cut(after, db.CursorSeparator)
 		if !found {
 			return nil, "", db.ErrCursor
 		}
-		where = append(where, "(created, id) < (?, ?)")
+		query += " WHERE (created, id) < (?, ?)"
 		values = append(values, created, id)
-	}
-	query := "SELECT id, name, size, media_type, owner, created FROM files"
-	if len(where) > 0 {
-		query += " WHERE " + strings.Join(where, " AND ")
 	}
 	query += " ORDER BY created DESC, id DESC LIMIT ?"
 
@@ -107,7 +103,6 @@ func (s *Store) ListFiles(ctx context.Context, after string, limit int) ([]discu
 			return fmt.Errorf("reading the files: %w", err)
 		}
 		defer rows.Close()
-		found = nil
 		for rows.Next() {
 			file, err := scanFile(rows)
 			if err != nil {

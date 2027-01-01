@@ -98,13 +98,12 @@ and an `api-url` matching the preview origin.
 
 ### Permissions in the interface
 
-`./run.sh ui operations` writes `ui/src/api/operations.ts` from the Go route
-declarations, without starting a server or opening a database: each
-operation's `x-ordos-board-permission` as `operationPermissions`. CI checks
-that the committed file matches.
+`./run.sh ui operations` generates `ui/src/api/operations.ts` from the Go route
+declarations without starting a server or opening a database. The generated
+`operationPermissions` map records each operation's `x-ordos-board-permission`.
+CI checks that the committed file matches.
 
-The interface decides what it shows from the operations it calls, never from
-permission names of its own (`ui/src/shell/permissions.ts`):
+The interface checks access by operation ID in `ui/src/shell/permissions.ts`.
 
 - Each route declares the operations needed to open its page in
   `staticData.access`. It can require one operation, all of a set (`allOf`),
@@ -112,13 +111,13 @@ permission names of its own (`ui/src/shell/permissions.ts`):
   Navigation hides inaccessible pages. Direct links show an access denied
   message when the caller lacks the required permissions.
   `router-access.test.ts` fails when an application page declares none.
-- A control is shown when the caller may call the operation it triggers.
-- A section that needs another read is left out when that read is refused.
-- A form that needs a read to be filled in, such as the roles to choose from,
-  requires that read as well as its write.
+- Show a control only if the caller can perform its action.
+- Omit a section if the caller cannot read its data.
+- If a form needs data such as a list of roles, check both the read and write
+  operations before showing it.
 
-`useAllowed()` answers for one or more operations, all required; combine
-answers with `&&` and `||`.
+`useAllowed()` requires all the operations you pass to it. Combine its results
+with `&&` and `||` for more complex conditions.
 
 ## Design system
 

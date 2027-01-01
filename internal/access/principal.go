@@ -23,11 +23,8 @@ const (
 	FederationPrefix = "fed:"
 )
 
-// SubjectAttribute is the attribute a federation's identity template
-// renders, and the slot of a verified caller's own principal,
-// fed:<federation>:subject:<identity>. It is reserved only against being
-// declared as a mapped attribute, so no mapping can shadow an identity; a
-// binding may require it, which targets one exact caller.
+// SubjectAttribute identifies one caller in fed:<federation>:subject:<identity>.
+// Bindings can use it, but attribute mappings cannot redefine it.
 const SubjectAttribute = "subject"
 
 // A federation id and an attribute name are slugs; a criterion value is

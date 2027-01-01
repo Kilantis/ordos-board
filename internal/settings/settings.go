@@ -13,8 +13,7 @@ import (
 	"code.kilantis.com/ordos-board/internal/storage"
 )
 
-// The two files an installation is read from. The second holds what must not be
-// readable: it is expected to be protected, mode 0600.
+// Default startup files. Restrict secrets.yaml to its owner (mode 0600).
 const (
 	configFile  = "config.yaml"
 	secretsFile = "secrets.yaml"
@@ -97,7 +96,7 @@ func ReadFile(filename string) (Settings, error) {
 		}
 		return Settings{}, fmt.Errorf("reading secrets: %w", err)
 	}
-	result, err := read(config, secrets)
+	result, err := parsed.withSecrets(secrets, faults)
 	if err != nil {
 		return Settings{}, err
 	}
@@ -110,7 +109,11 @@ func ReadFile(filename string) (Settings, error) {
 // read parses both documents and reports every fault in them together.
 func read(config, secrets []byte) (Settings, error) {
 	settings, faults := readConfig(config)
-	credentials, more := readSecrets(secrets)
+	return settings.withSecrets(secrets, faults)
+}
+
+func (settings Settings) withSecrets(data []byte, faults []FieldError) (Settings, error) {
+	credentials, more := readSecrets(data)
 	faults = append(faults, more...)
 	if len(faults) > 0 {
 		return Settings{}, &ValidationError{Fields: faults}

@@ -11,12 +11,11 @@ import (
 	"code.kilantis.com/ordos-board/internal/validate"
 )
 
-// Authentication is how a call proves who it is to the server it addresses.
+// Authentication specifies how the board authenticates to the webhook endpoint.
 type Authentication string
 
 const (
-	// Unauthenticated sends the request as it is. The endpoint decides whether
-	// it wants it.
+	// Unauthenticated sends the request without credentials.
 	Unauthenticated Authentication = "none"
 
 	// AsService exchanges the board's own signed assertion for a short access
@@ -99,8 +98,7 @@ func IsEvent(trigger string) bool {
 	return slices.Contains(events, trigger)
 }
 
-// methods are the HTTP methods a configured call may use. A test can send a
-// mutating one, deliberately: that is what a person is testing.
+// Explicit tests use the configured method, even when it modifies data.
 var methods = []string{"GET", "POST", "PUT", "PATCH", "DELETE"}
 
 // Methods returns a copy of the methods a call may use.
@@ -123,8 +121,7 @@ type Call struct {
 	// Body is a JSON template. It may use the variables the triggering event
 	// declares, such as {{intent.id}}.
 	Body string `json:"body,omitempty"`
-	// Enabled says whether the trigger delivers it. A disabled call can still
-	// be tested explicitly, which is how somebody prepares one.
+	// Enabled controls automatic delivery. Disabled calls can still be tested.
 	Enabled bool `json:"enabled"`
 }
 
@@ -142,7 +139,7 @@ const (
 func (c Call) Check(known map[string]bool) error {
 	var faults validate.Errors
 	if !isIdentifier(c.ID) {
-		faults.Add("id", fmt.Sprintf("1 to %d letters, digits, dashes or dots", MaxIDBytes), validate.Quote(c.ID))
+		faults.Add("id", fmt.Sprintf("1 to %d letters, digits, dashes, underscores or dots", MaxIDBytes), validate.Quote(c.ID))
 	}
 	if c.Name == "" || len(c.Name) > MaxNameBytes {
 		faults.Add("name", fmt.Sprintf("a name of 1 to %d bytes", MaxNameBytes), validate.Quote(c.Name))
@@ -161,7 +158,7 @@ func (c Call) Check(known map[string]bool) error {
 	}
 	if c.Authentication.UsesCredentials() {
 		if err := checkEndpoint(c.Audience); err != nil {
-			faults.Add("audience", "the address of the server the token addresses: "+err.Error(), validate.Quote(c.Audience))
+			faults.Add("audience", "the token audience must be "+err.Error(), validate.Quote(c.Audience))
 		} else {
 			if c.Authentication == AsFederation && !httpsOrigin(c.Audience) {
 				faults.Add("audience", "an https origin, such as https://ordos.example.net", validate.Quote(c.Audience))

@@ -224,7 +224,7 @@ export function Roadmap({ search }: { search: RoadmapSearch }) {
                 <th>State</th>
                 <th>Comments</th>
                 <th>Proof</th>
-                <th>Updated</th>
+                <th>State changed</th>
               </tr>
             </thead>
             <tbody>
