@@ -21,12 +21,8 @@ api-url: https://ordos-board.example.net      # Public browser origin and JWT au
 #     readers: 8                      # Concurrent read connections
 #     wait: 5s                        # SQLite busy timeout
 
-# store:                              # Default: disk at data/store, created at startup
-#   disk:
-#     path: data/store                # Object storage and its index
-#     wait: 5s                        # Storage lock timeout
-# Use s3 instead of disk for an existing bucket:
-#   s3:
-#     endpoint: https://s3.example.net # S3 API origin
-#     bucket: ordos-board                    # Existing bucket
-#     region: eu-west-3                # Optional signing region
+store:
+  s3:
+    endpoint: https://s3.example.net  # S3 API origin
+    bucket: ordos-board               # Existing bucket, dedicated to this installation
+    # region: eu-west-3               # Optional signing region

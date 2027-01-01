@@ -108,12 +108,7 @@ func run(arguments []string) error {
 			return err
 		}
 	}
-	if c.Store.Disk != nil {
-		if err := os.MkdirAll(c.Store.Disk.Path, 0700); err != nil {
-			return err
-		}
-	}
-	// Encryption material follows data-directory; database and store paths remain cwd-relative.
+	// Encryption material follows data-directory; the database path remains cwd-relative.
 	board, err := openSettings(context.Background(), dir, c)
 	if err != nil {
 		return err

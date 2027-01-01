@@ -80,17 +80,7 @@ func openSettings(ctx context.Context, directory string, read settings.Settings)
 		}
 	}
 
-	switch {
-	case read.Store.Disk != nil:
-		opened.store, err = storage.OnDisk(storage.Disk{
-			Path: settings.Directory(directory, read.Store.Disk.Path),
-			Wait: read.Store.Disk.Wait,
-		})
-	case read.Store.S3 != nil:
-		opened.store, err = storage.InBucket(ctx, *read.Store.S3)
-	default:
-		err = fmt.Errorf("no object store is configured")
-	}
+	opened.store, err = storage.Open(ctx, read.Store)
 	if err != nil {
 		return nil, errors.Join(err, opened.Close())
 	}
@@ -138,16 +128,12 @@ func openSettings(ctx context.Context, directory string, read settings.Settings)
 	return opened, nil
 }
 
-// Close releases the object store and the database.
+// Close releases the database.
 func (b *board) Close() error {
-	var closing []error
-	if b.store != nil {
-		closing = append(closing, b.store.Close())
+	if b.database == nil {
+		return nil
 	}
-	if b.database != nil {
-		closing = append(closing, b.database.Close())
-	}
-	return errors.Join(closing...)
+	return b.database.Close()
 }
 
 func (b *board) server(directory string, log *slog.Logger) (*api.Server, error) {

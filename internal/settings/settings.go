@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"time"
 
 	"code.kilantis.com/ordos-board/internal/db"
 	"code.kilantis.com/ordos-board/internal/storage"
@@ -22,7 +21,6 @@ const (
 // The backends a section can select.
 const (
 	SQLite = "sqlite"
-	Disk   = "disk"
 	S3     = "s3"
 )
 
@@ -41,8 +39,9 @@ type Settings struct {
 	APIURL string
 	// Database is the SQLite file and its pool.
 	Database db.Settings
-	// Store selects exactly one object-storage backend.
-	Store Store
+	// Store is the bucket that holds file content. Its credentials come from the
+	// secrets file.
+	Store storage.S3
 	// Interface overrides the embedded production UI with a directory.
 	// Without either source, the server serves only the API.
 	Interface string
@@ -57,12 +56,6 @@ type TLS struct {
 	AdditionalHosts []string
 	CertificateFile string
 	KeyFile         string
-}
-
-// Store is where file content goes: a directory or a bucket, never both.
-type Store struct {
-	Disk *storage.Disk
-	S3   *storage.S3
 }
 
 // Read loads config.yaml and secrets.yaml from the board directory.
@@ -118,10 +111,8 @@ func (settings Settings) withSecrets(data []byte, faults []FieldError) (Settings
 	if len(faults) > 0 {
 		return Settings{}, &ValidationError{Fields: faults}
 	}
-	if settings.Store.S3 != nil {
-		settings.Store.S3.AccessKey = credentials.accessKey
-		settings.Store.S3.SecretKey = credentials.secretKey
-	}
+	settings.Store.AccessKey = credentials.accessKey
+	settings.Store.SecretKey = credentials.secretKey
 	settings.InitialPassword = credentials.initialPassword
 	return settings, nil
 }
@@ -134,10 +125,6 @@ func Directory(directory, path string) string {
 	}
 	return filepath.Join(directory, path)
 }
-
-// defaultWait is how long an opening store waits for a lock a stopping server
-// still holds. It is a startup policy, not a guarantee about the lock.
-const defaultWait = 5 * time.Second
 
 // A FieldError is one thing wrong with a file, named by its field so it can be
 // found and fixed.

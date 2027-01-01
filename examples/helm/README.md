@@ -1,8 +1,9 @@
 # ordos-board on Kubernetes
 
 This chart installs one ordos-board server with its own persistent volume and Secret.
-It is independent of the ordos chart. Helm 3 or 4 and a cluster with a volume
-provisioner are required.
+It is independent of the ordos chart. It requires Helm 3 or 4, a cluster with a
+volume provisioner and an existing S3-compatible bucket, dedicated to this
+installation.
 
 From an extracted Linux distribution:
 
@@ -12,8 +13,9 @@ docker push registry.example.com/ordos-board:VERSION
 kubectl create namespace ordos-board
 ```
 
-Create a private `secrets.yaml` containing `initial-password` (12–72 bytes), as in
-`examples/secrets.yaml`. Keep it out of source control.
+Create a private `secrets.yaml` containing `initial-password` (12–72 bytes) and
+the bucket's credentials under `store.s3`, as in `examples/secrets.yaml`. Keep it
+out of source control.
 
 ```sh
 kubectl -n ordos-board create secret generic ordos-board-secrets --from-file=secrets.yaml
@@ -27,6 +29,10 @@ image:
   repository: registry.example.com/ordos-board
   tag: VERSION
 apiURL: https://ordos-board.example.com
+store:
+  endpoint: https://s3.example.com
+  bucket: ordos-board
+  region: eu-west-3
 https: false
 ingress:
   enabled: true
@@ -43,8 +49,8 @@ can select an existing `kubernetes.io/tls` Secret. When keeping HTTPS behind an
 Ingress, configure the controller to verify that backend certificate.
 
 The initial administrator is `admin`. Changing the initial-password Secret does
-not reset an existing account. Application data, encryption keys and generated
-certificates persist on the data volume.
+not reset an existing account. The database, encryption key and generated
+certificates persist on the data volume; attachments and proofs are in the bucket.
 
 ## Customization and updates
 
@@ -58,7 +64,7 @@ trusted values files.
 
 The server has one replica because its database is SQLite. Its service account
 has no Kubernetes API token mounted. The data PVC survives `helm uninstall`;
-back it up before application upgrades. `persistence.existingClaim` selects a
+back up the volume and the bucket together before application upgrades. `persistence.existingClaim` selects a
 prepared volume. Choose the storage class and size before installation; changing
 StatefulSet volume templates does not resize an existing volume. Configuration
 changes restart the pod. After replacing a Secret, run

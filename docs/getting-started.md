@@ -39,7 +39,9 @@ Once releases are published, the same archives are attached to each
 Create a working directory and copy `examples/config.yaml` and
 `examples/secrets.yaml` into it. Protect the secrets file with mode 0600.
 Set `listen`, the browser's public `api-url`, and a private `initial-password`
-of 12–72 bytes. The administrator identifier defaults to `admin`.
+of 12–72 bytes. The administrator identifier defaults to `admin`. Point `store.s3`
+to an existing bucket and put its credentials in the secrets file. The
+[Quickstart](quickstart.md#2-start-an-s3-server) starts a local S3 server.
 
 ```sh
 cd /srv/ordos-board
@@ -51,11 +53,11 @@ The default configuration is `./config.yaml`; use `--config FILE` for another
 location. Missing configuration is an error. Every relative path, including
 the secrets filename, resolves from the terminal's current directory.
 
-Startup creates `data/`, SQLite, the disk store and an encryption key. It applies
+Startup creates `data/`, SQLite and an encryption key. It applies
 migrations and initializes the administrator once. Subsequent starts preserve
 account changes, including deletion. You may remove `initial-password` after
-initialization. The secrets file remains required and may then contain `{}`
-when S3 is not used. There is no interactive installation step.
+initialization. The secrets file remains required for the bucket's credentials.
+There is no interactive installation step.
 
 `ordos-board` serves HTTPS by default. Import `data/tls/ca.pem` into your client's
 trusted certificates before connecting. Browser authentication requires HTTPS.
@@ -71,9 +73,9 @@ Stop the server and [back up the installation](storage.md#backup) before
 replacing the binary. Restart the server. Pending migrations run
 automatically. A local lock beside SQLite protects startup and recovery
 preparation. A competing preparation fails; retry after the first finishes.
-The lock does not make the disk store usable by several running servers.
+The lock does not let several running servers share a database.
 
-Back up SQLite, object storage and `data/.encryption-key`. Losing the key makes
+Back up SQLite, the bucket and `data/.encryption-key`. Losing the key makes
 encrypted credentials unreadable. A custom `data-directory` relocates this key.
 
 Change passwords through the API or account menu. For emergency recovery,

@@ -8,8 +8,8 @@ to the reference page with the details.
 Run a production build, `./run.sh build`, which embeds the interface. Install
 the binary directly, with Docker Compose or with the Helm chart; see
 [Getting started](getting-started.md), [Distribution](distribution.md) and the
-[Helm chart](../examples/helm/README.md). Run one server per data directory:
-SQLite and the disk store are not shared between servers.
+[Helm chart](../examples/helm/README.md). Run one server per data directory and
+bucket: servers do not share them.
 
 Keep the working directory, `secrets.yaml` and `data/` readable only by the
 server's user. Set `api-url` to the public origin browsers use.
@@ -50,12 +50,11 @@ cleanly on `SIGINT` or `SIGTERM`.
 ## Backups
 
 Stop the server for a consistent backup. Save together: the SQLite files, the
-object store (disk directory with its index, or the S3 bucket), `config.yaml`,
-`secrets.yaml`, `data/.encryption-key` and the generated `data/tls/` directory,
-including the private CA key. Without the encryption key, the
-outgoing signing keys stored in the database cannot be decrypted. Restore all of
-them together and check that the server starts and documents download. See
-[Storage](storage.md#backup).
+objects in the S3 bucket, `config.yaml`, `secrets.yaml`, `data/.encryption-key`
+and the generated `data/tls/` directory, including the private CA key. Without the
+encryption key, the outgoing signing keys stored in the database cannot be
+decrypted. Restore all of them together and check that the server starts and
+documents download. See [Storage](storage.md#backup).
 
 ## Upgrades
 

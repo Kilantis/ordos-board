@@ -4,6 +4,8 @@ import (
 	"errors"
 	"strings"
 	"testing"
+
+	"code.kilantis.com/ordos-board/internal/storage"
 )
 
 const config = `
@@ -13,8 +15,10 @@ database:
   sqlite:
     path: data/ordos-board.db
 store:
-  disk:
-    path: data/store
+  s3:
+    endpoint: https://s3.example.net
+    bucket: ordos-board
+    region: eu-west-3
 `
 
 const protected = `{}`
@@ -30,11 +34,8 @@ func TestCompleteInstallationIsRead(t *testing.T) {
 	if settings.Database.Path != "data/ordos-board.db" {
 		t.Errorf("the database is at %q", settings.Database.Path)
 	}
-	if settings.Store.Disk == nil || settings.Store.Disk.Path != "data/store" {
-		t.Errorf("the store is %+v", settings.Store)
-	}
-	if settings.Store.Disk.Wait == 0 {
-		t.Error("a store with no wait configured got no default")
+	if want := (storage.S3{Endpoint: "https://s3.example.net", Bucket: "ordos-board", Region: "eu-west-3"}); settings.Store != want {
+		t.Errorf("the store is %+v, want %+v", settings.Store, want)
 	}
 }
 
@@ -90,27 +91,23 @@ func TestAPIURLIsAnOrigin(t *testing.T) {
 	}
 }
 
-func TestExactlyOneStoreIsSelected(t *testing.T) {
-	both := strings.Replace(config, "store:\n  disk:\n    path: data/store\n",
-		"store:\n  disk:\n    path: data/store\n  s3:\n    endpoint: https://s3.example.net\n    bucket: ordos-board\n", 1)
-	if _, err := read([]byte(both), []byte(protected)); err == nil {
-		t.Error("two object stores were accepted")
-	}
-	none := strings.Replace(config, "store:\n  disk:\n    path: data/store\n", "", 1)
-	if got, err := read([]byte(none), []byte(protected)); err != nil || got.Store.Disk == nil || got.Store.Disk.Path != "data/store" {
-		t.Errorf("default disk store: %+v, %v", got.Store, err)
+func TestBucketIsRequired(t *testing.T) {
+	before, _, _ := strings.Cut(config, "store:\n")
+	for _, store := range []string{"", "store:\n  disk:\n    path: data/store\n", "store:\n  s3: {}\n"} {
+		_, err := read([]byte(before+store), []byte(protected))
+		if err == nil || !strings.Contains(err.Error(), "field store") {
+			t.Errorf("%q: got %v, want a fault about the store", store, err)
+		}
 	}
 }
 
 func TestS3CredentialsComeFromTheProtectedFile(t *testing.T) {
-	bucket := strings.Replace(config, "store:\n  disk:\n    path: data/store\n",
-		"store:\n  s3:\n    endpoint: https://s3.example.net\n    bucket: ordos-board\n    region: eu-west-3\n", 1)
-	settings, err := read([]byte(bucket), []byte("store:\n  s3:\n    access-key: a\n    secret-key: b\n"))
+	settings, err := read([]byte(config), []byte("store:\n  s3:\n    access-key: a\n    secret-key: b\n"))
 	if err != nil {
 		t.Fatalf("reading the installation: %v", err)
 	}
-	if settings.Store.S3 == nil || settings.Store.S3.AccessKey != "a" || settings.Store.S3.SecretKey != "b" {
-		t.Errorf("the bucket is configured as %+v", settings.Store.S3)
+	if settings.Store.AccessKey != "a" || settings.Store.SecretKey != "b" {
+		t.Errorf("the bucket is configured as %+v", settings.Store)
 	}
 }
 

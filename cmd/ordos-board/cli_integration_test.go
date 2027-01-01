@@ -24,7 +24,7 @@ import (
 func adminClient(t *testing.T) (*remoteClient, *board) {
 	t.Helper()
 	directory := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(directory, "data", "store"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(directory, "data"), 0o755); err != nil {
 		t.Fatalf("preparing the working directory: %v", err)
 	}
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
@@ -32,6 +32,7 @@ func adminClient(t *testing.T) (*remoteClient, *board) {
 		t.Fatalf("reserving a listener: %v", err)
 	}
 	apiURL := "http://" + listener.Addr().String()
+	store, credentials := serveBucket(t)
 	write(t, directory, "config.yaml", fmt.Sprintf(`
 listen: 127.0.0.1:0
 api-url: %s
@@ -39,11 +40,8 @@ https: false
 database:
   sqlite:
     path: data/ordos-board.db
-store:
-  disk:
-    path: data/store
-`, apiURL))
-	write(t, directory, "secrets.yaml", "store:\n")
+%s`, apiURL, store))
+	write(t, directory, "secrets.yaml", credentials)
 
 	b, err := open(t.Context(), directory)
 	if err != nil {

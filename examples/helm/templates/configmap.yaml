@@ -17,6 +17,13 @@ data:
     data-directory: /var/lib/ordos-board/data
     secrets-file: /etc/ordos-board/secrets/secrets.yaml
     initial-admin: {{ .Values.initialAdmin | quote }}
+    store:
+      s3:
+        endpoint: {{ required "store.endpoint is required" .Values.store.endpoint | quote }}
+        bucket: {{ required "store.bucket is required" .Values.store.bucket | quote }}
+        {{- with .Values.store.region }}
+        region: {{ . | quote }}
+        {{- end }}
     {{- if not .Values.https }}
     https: false
     {{- else if .Values.tlsSecret }}

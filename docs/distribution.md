@@ -17,9 +17,9 @@ these files under `/opt/ordos-board/`.
 ## Run directly
 
 Copy `examples/config.yaml` and `examples/secrets.yaml` into your working
-directory. Set `api-url` and fill in the secrets documented in that file.
+directory. Set `api-url`, point `store.s3` to an existing bucket and fill in the secrets.
 Run `/absolute/path/to/ordos-board/bin/ordos-board --config config.yaml` from that directory.
-Relative storage paths use the working directory. TLS certificates are generated
+Relative paths use the working directory. TLS certificates are generated
 at first startup unless you configure your own.
 
 ## Test with Docker
@@ -28,7 +28,11 @@ Use a **Linux** distribution matching the Docker host architecture, including
 when Docker runs on a Mac. The Dockerfile builds an image locally from the
 supplied binary; it does not compile the application or pull an ordos-board image.
 
-From `examples/docker/`, fill in `secrets.yaml`, then run:
+The Compose project includes an S3 server,
+[Versity S3 Gateway](https://github.com/versity/versitygw), that keeps each object
+as a file under `./objects`. From `examples/docker/`, fill in `secrets.yaml`.
+Choose an S3 access key and a secret key, for example with `openssl rand -hex 24`,
+and write the same pair in `secrets.yaml` and `objects.env`. Then run:
 
 ```bash
 docker network inspect ordos >/dev/null 2>&1 || docker network create ordos
@@ -37,8 +41,9 @@ docker compose up -d --build
 
 Trust the generated CA certificate in `./data/tls/ca.pem` in your browser and
 open <https://localhost:8443>. The initial account
-is `admin`, with the password set in `secrets.yaml`. Configuration, secrets and
-`./data` are mounted from this directory. To connect remotely, change the port's
+is `admin`, with the password set in `secrets.yaml`. Configuration, secrets,
+`./data` and `./objects` are mounted from this directory. Only the board reaches
+the S3 server, on a separate network. To connect remotely, change the port's
 host address and the public `api-url` in config.yaml.
 
 This quick test keeps data in the extracted directory. Before replacing that
@@ -55,10 +60,13 @@ ordos-board/
     ├── compose.yaml
     ├── config.yaml
     ├── secrets.yaml
-    └── data/
+    ├── objects.env
+    ├── data/
+    └── objects/
 ```
 
-Copy the three YAML files from `server/examples/docker/` into `installation/` once.
+Copy the three YAML files and `objects.env` from `server/examples/docker/` into
+`installation/` once.
 In the copied Compose, set:
 
 ```yaml

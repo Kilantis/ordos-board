@@ -18,6 +18,7 @@ import (
 	"code.kilantis.com/ordos-board/internal/proof"
 	"code.kilantis.com/ordos-board/internal/proof/store"
 	"code.kilantis.com/ordos-board/internal/storage"
+	"code.kilantis.com/ordos-board/internal/storage/storetest"
 )
 
 // open returns a proof store on a real database and a real disk object store:
@@ -41,11 +42,7 @@ func open(t *testing.T) (*store.Store, *intentStore.Store, *storage.Files) {
 			t.Fatalf("migrating %s: %v", name, err)
 		}
 	}
-	objects, err := storage.OnDisk(storage.Disk{Path: t.TempDir()})
-	if err != nil {
-		t.Fatalf("opening the object store: %v", err)
-	}
-	t.Cleanup(func() { objects.Close() })
+	objects := storetest.Open(t)
 	intents := intentStore.New(database)
 	if _, err := intents.Create(t.Context(), intent.Intent{
 		ID: "ORD-42", Title: "Carry the storage over", State: "written",

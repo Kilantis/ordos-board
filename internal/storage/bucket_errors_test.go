@@ -11,13 +11,31 @@ import (
 	"testing"
 
 	"code.kilantis.com/ordos-board/internal/storage"
+	"code.kilantis.com/ordos-board/internal/storage/storetest"
 )
+
+// settingsAt returns valid settings for another server than the test bucket.
+func settingsAt(t *testing.T, endpoint string) storage.S3 {
+	t.Helper()
+	settings := storetest.Start(t).Settings()
+	settings.Endpoint = endpoint
+	return settings
+}
+
+func openAt(t *testing.T, endpoint string) *storage.Store {
+	t.Helper()
+	store, err := storage.Open(t.Context(), settingsAt(t, endpoint))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return store
+}
 
 func TestBucketResponseParsingHidesSecrets(t *testing.T) {
 	const secret = "private-response-secret"
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodHead {
-			if strings.Trim(r.URL.Path, "/") != theBucket {
+			if strings.Trim(r.URL.Path, "/") != storetest.Start(t).Settings().Bucket {
 				w.WriteHeader(http.StatusNotFound)
 			}
 			return
@@ -26,11 +44,9 @@ func TestBucketResponseParsingHidesSecrets(t *testing.T) {
 		io.WriteString(w, `<ListBucketResult><Contents><Key>artifact/one</Key><LastModified>`+secret+`</LastModified></Contents></ListBucketResult>`)
 	}))
 	defer server.Close()
-	store, err := storage.InBucket(t.Context(), storage.S3{Endpoint: server.URL, Bucket: theBucket, Region: theRegion, AccessKey: theKey, SecretKey: theSecret})
-	if err != nil {
-		t.Fatal(err)
-	}
+	store := openAt(t, server.URL)
 	for _, paged := range []bool{false, true} {
+		var err error
 		if paged {
 			_, _, err = store.Files().ListPage(t.Context(), "artifact", "", 2)
 		} else {
@@ -44,7 +60,7 @@ func TestBucketResponseParsingHidesSecrets(t *testing.T) {
 }
 
 func TestBucketMultipartAbortHidesSecretsAndPreservesInputFailure(t *testing.T) {
-	backend := &bucket{name: theBucket, accessKey: theKey, objects: map[string]object{}}
+	backend := storetest.Start(t)
 	const secret = "private-abort-secret"
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodDelete && r.URL.Query().Has("uploadId") {
@@ -55,11 +71,8 @@ func TestBucketMultipartAbortHidesSecretsAndPreservesInputFailure(t *testing.T) 
 		backend.ServeHTTP(w, r)
 	}))
 	defer server.Close()
-	store, err := storage.InBucket(t.Context(), storage.S3{Endpoint: server.URL, Bucket: theBucket, Region: theRegion, AccessKey: theKey, SecretKey: theSecret})
-	if err != nil {
-		t.Fatal(err)
-	}
-	err = store.Files().Write(t.Context(), "artifact", failingReader{}, -1)
+	store := openAt(t, server.URL)
+	err := store.Files().Write(t.Context(), "artifact", failingReader{}, -1)
 	if !errors.Is(err, errInputFailure) || !strings.Contains(err.Error(), errInputFailure.Error()) {
 		t.Fatalf("lost caller input failure: %v", err)
 	}
@@ -73,7 +86,7 @@ func TestBucketStartupHidesResponseSecrets(t *testing.T) {
 		w.WriteHeader(http.StatusForbidden)
 	}))
 	defer server.Close()
-	_, err := storage.InBucket(t.Context(), storage.S3{Endpoint: server.URL, Bucket: theBucket, Region: theRegion, AccessKey: theKey, SecretKey: theSecret})
+	_, err := storage.Open(t.Context(), settingsAt(t, server.URL))
 	if err == nil {
 		t.Fatal("accepted forbidden bucket")
 	}
@@ -90,7 +103,7 @@ func TestBucketStartupReportsTheNetworkCause(t *testing.T) {
 		{"https endpoint answering http", strings.Replace(plain.URL, "http://", "https://", 1), "server gave HTTP response to HTTPS client"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			_, err := storage.InBucket(t.Context(), storage.S3{Endpoint: tc.endpoint, Bucket: theBucket, Region: theRegion, AccessKey: theKey, SecretKey: theSecret})
+			_, err := storage.Open(t.Context(), settingsAt(t, tc.endpoint))
 			if err == nil || !strings.Contains(err.Error(), tc.cause) {
 				t.Fatalf("startup error = %v, want the cause %q", err, tc.cause)
 			}
@@ -108,7 +121,7 @@ func TestBucketStartupHidesMalformedRedirectSecrets(t *testing.T) {
 		w.WriteHeader(http.StatusTemporaryRedirect)
 	}))
 	defer server.Close()
-	_, err := storage.InBucket(t.Context(), storage.S3{Endpoint: server.URL, Bucket: theBucket, Region: theRegion, AccessKey: theKey, SecretKey: theSecret})
+	_, err := storage.Open(t.Context(), settingsAt(t, server.URL))
 	if err == nil {
 		t.Fatal("accepted a malformed redirect")
 	}

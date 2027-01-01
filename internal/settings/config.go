@@ -10,7 +10,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 
 	"gopkg.in/yaml.v3"
 
@@ -18,8 +17,8 @@ import (
 	"code.kilantis.com/ordos-board/internal/storage"
 )
 
-// readConfig reads startup configuration and selects the storage backends.
-// Each backend validates its connection settings when opened.
+// readConfig reads startup configuration. The database and the bucket validate
+// their connection settings when opened.
 func readConfig(text []byte) (Settings, []FieldError) {
 	reader := &yamlReader{file: configFile}
 	var settings Settings
@@ -56,10 +55,6 @@ func readConfig(text []byte) (Settings, []FieldError) {
 		fields["database"] = &yaml.Node{}
 		fields["database"].Encode(map[string]any{"sqlite": map[string]string{"path": filepath.Join(settings.DataDirectory, "ordos-board.db")}})
 	}
-	if blank(fields["store"]) {
-		fields["store"] = &yaml.Node{}
-		fields["store"].Encode(map[string]any{"disk": map[string]string{"path": filepath.Join(settings.DataDirectory, "store")}})
-	}
 
 	if _, section := reader.backend(fields["database"], "database", SQLite); section != nil {
 		where := "database." + SQLite
@@ -71,22 +66,13 @@ func readConfig(text []byte) (Settings, []FieldError) {
 		}
 	}
 
-	if name, section := reader.backend(fields["store"], "store", Disk, S3); section != nil {
-		where := "store." + name
-		switch name {
-		case Disk:
-			disk := reader.fields(section, where, "a mapping of disk settings", "path", "wait")
-			settings.Store.Disk = &storage.Disk{
-				Path: reader.required(disk["path"], where+".path", "the path of the storage directory"),
-				Wait: reader.wait(disk["wait"], where+".wait"),
-			}
-		case S3:
-			bucket := reader.fields(section, where, "a mapping of S3 settings", "endpoint", "bucket", "region")
-			settings.Store.S3 = &storage.S3{
-				Endpoint: reader.required(bucket["endpoint"], where+".endpoint", "the S3 endpoint, including its scheme"),
-				Bucket:   reader.required(bucket["bucket"], where+".bucket", "the name of an existing bucket"),
-				Region:   reader.text(bucket["region"], where+".region", "the bucket's region"),
-			}
+	if _, section := reader.backend(fields["store"], "store", S3); section != nil {
+		where := "store." + S3
+		bucket := reader.fields(section, where, "a mapping of S3 settings", "endpoint", "bucket", "region")
+		settings.Store = storage.S3{
+			Endpoint: reader.required(bucket["endpoint"], where+".endpoint", "the S3 endpoint, including its scheme"),
+			Bucket:   reader.required(bucket["bucket"], where+".bucket", "the name of an existing bucket"),
+			Region:   reader.text(bucket["region"], where+".region", "the bucket's region"),
 		}
 	}
 	return settings, reader.faults
@@ -203,11 +189,11 @@ func (r *yamlReader) fields(node *yaml.Node, where, want string, known ...string
 // backend reads a section that selects exactly one named backend.
 func (r *yamlReader) backend(node *yaml.Node, where string, names ...string) (string, *yaml.Node) {
 	if blank(node) {
-		r.addError(where, "one of "+strings.Join(names, ", "), "nothing")
+		r.addError(where, oneOf(names), "nothing")
 		return "", nil
 	}
 	if node.Kind != yaml.MappingNode {
-		r.addError(where, "one of "+strings.Join(names, ", "), describe(node))
+		r.addError(where, oneOf(names), describe(node))
 		return "", nil
 	}
 	var selected string
@@ -215,7 +201,7 @@ func (r *yamlReader) backend(node *yaml.Node, where string, names ...string) (st
 	for at := 0; at+1 < len(node.Content); at += 2 {
 		name := node.Content[at].Value
 		if !slices.Contains(names, name) {
-			r.addError(r.unknownField(where, name), "one of "+strings.Join(names, ", "), "a backend this board does not have")
+			r.addError(r.unknownField(where, name), oneOf(names), "a backend this board does not have")
 			continue
 		}
 		if selected != "" {
@@ -225,9 +211,16 @@ func (r *yamlReader) backend(node *yaml.Node, where string, names ...string) (st
 		selected, section = name, node.Content[at+1]
 	}
 	if selected == "" {
-		r.addError(where, "one of "+strings.Join(names, ", "), "nothing")
+		r.addError(where, oneOf(names), "nothing")
 	}
 	return selected, section
+}
+
+func oneOf(names []string) string {
+	if len(names) == 1 {
+		return names[0]
+	}
+	return "one of " + strings.Join(names, ", ")
 }
 
 // text reads an optional scalar.
@@ -264,25 +257,6 @@ func (r *yamlReader) number(node *yaml.Node, where string) int {
 		return 0
 	}
 	return number
-}
-
-// wait reads a lock timeout, defaulting when it is absent. Zero is not passed
-// through: the key database reads it as waiting forever, which is not what an
-// empty setting means.
-func (r *yamlReader) wait(node *yaml.Node, where string) time.Duration {
-	value := r.text(node, where, "a duration such as 5s")
-	if value == "" {
-		return defaultWait
-	}
-	parsed, err := time.ParseDuration(value)
-	if err != nil || parsed < 0 {
-		r.addError(where, "a duration such as 5s", quote(value))
-		return defaultWait
-	}
-	if parsed == 0 {
-		return defaultWait
-	}
-	return parsed
 }
 
 // tls reads the https field: absent or true enables a generated certificate;

@@ -24,7 +24,7 @@ import (
 	"code.kilantis.com/ordos-board/internal/intent"
 	intentStore "code.kilantis.com/ordos-board/internal/intent/store"
 	proofStore "code.kilantis.com/ordos-board/internal/proof/store"
-	"code.kilantis.com/ordos-board/internal/storage"
+	"code.kilantis.com/ordos-board/internal/storage/storetest"
 )
 
 func database(t *testing.T, path string) *db.Database {
@@ -288,13 +288,9 @@ func TestProofAndItsTaggedCommentsDeliverBothSourceIDs(t *testing.T) {
 	for i, event := range []string{"proof.created", "intent.comment", "intent.comment.updated", "intent.comment.deleted"} {
 		execute(t, d, `INSERT INTO calls(id,name,trigger_on,method,endpoint,position) VALUES(?,?,?,'POST','http://localhost/events',?)`, event, event, event, i)
 	}
-	objects, err := storage.OnDisk(storage.Disk{Path: t.TempDir()})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer objects.Close()
+	objects := storetest.Open(t)
 	ctx, now := t.Context(), time.Now()
-	if _, err = intentStore.New(d).Create(ctx, intent.Intent{ID: "ORD-1", Title: "Test", State: "written"}, now); err != nil {
+	if _, err := intentStore.New(d).Create(ctx, intent.Intent{ID: "ORD-1", Title: "Test", State: "written"}, now); err != nil {
 		t.Fatal(err)
 	}
 	proofs := proofStore.New(d, objects.Files())

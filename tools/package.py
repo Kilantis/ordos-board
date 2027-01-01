@@ -31,7 +31,8 @@ def docker_config():
     text = (ROOT / 'examples/config.yaml').read_text()
     text = set_value(text, 'listen', '0.0.0.0:8443')
     text = set_value(text, 'api-url', 'https://localhost:8443')
-    return set_value(text, 'secrets-file', '/run/secrets/ordos-board.yaml', commented=True)
+    text = set_value(text, 'secrets-file', '/run/secrets/ordos-board.yaml', commented=True)
+    return set_value(text, 'endpoint', 'http://objects:7070', indent=4)
 
 
 def check_binary(path, platform, version=None):
@@ -69,7 +70,7 @@ def package(platform, version=None):
         shutil.copy2(ROOT / 'docs/distribution.md', stage / 'README.md')
         (stage / 'examples/docker').mkdir(parents=True)
         for name in ['config.yaml', 'secrets.yaml', 'README.md', 'docker/compose.yaml',
-                     'docker/Dockerfile', 'docker/Dockerfile.dockerignore']:
+                     'docker/objects.env', 'docker/Dockerfile', 'docker/Dockerfile.dockerignore']:
             shutil.copy2(examples / name, stage / 'examples' / name)
         shutil.copytree(examples / 'helm', stage / 'examples/helm')
         (stage / 'examples/docker/config.yaml').write_text(docker_config())

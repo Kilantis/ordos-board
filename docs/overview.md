@@ -3,8 +3,7 @@
 ordos-board is a tracker for one project. People and automated clients write
 intents, move them through a configurable process, discuss them, and file
 proofs that the work was done. A single Go process serves the web interface,
-the HTTP API and an MCP endpoint, and keeps its data in SQLite and a disk or S3
-object store.
+the HTTP API and an MCP endpoint, and keeps its data in SQLite and an S3 bucket.
 
 ordos-board works on its own. It also works with
 [ordos](https://github.com/Kilantis/ordos), a workflow engine that runs jobs in
